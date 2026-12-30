@@ -1,0 +1,82 @@
+From 9e2a80304b9fbda2b10f1ba551615d0f3e3796ad Mon Sep 17 00:00:00 2001
+From: karyl <karyl@localhost>
+Date: Fri, 25 Dec 2026 11:23:56 +0700
+Subject: [PATCH] LineageParts: Expose on-screen navbar toggle and honor
+ Menu->Recents default
+
+Change-Id: I1b2615c6de5e53a46b7ab8bb34be081518d848d1
+---
+ .../lineageparts/input/ButtonSettings.java    | 39 ++++++++++---------
+ 1 file changed, 20 insertions(+), 19 deletions(-)
+
+diff --git a/src/org/lineageos/lineageparts/input/ButtonSettings.java b/src/org/lineageos/lineageparts/input/ButtonSettings.java
+index cdd9943..5994d60 100644
+--- a/src/org/lineageos/lineageparts/input/ButtonSettings.java
++++ b/src/org/lineageos/lineageparts/input/ButtonSettings.java
+@@ -227,23 +227,19 @@ public class ButtonSettings extends SettingsPreferenceFragment implements
+         // Only visible on devices that does not have a navigation bar already,
+         // and don't even try unless the existing keys can be disabled
+         boolean needsNavigationBar = false;
+-        if (hardware.isSupported(LineageHardwareManager.FEATURE_KEY_DISABLE)) {
+-            try {
+-                IWindowManager wm = WindowManagerGlobal.getWindowManagerService();
+-                needsNavigationBar = wm.needsNavigationBar();
+-            } catch (RemoteException e) {
+-            }
++        try {
++            IWindowManager wm = WindowManagerGlobal.getWindowManagerService();
++            needsNavigationBar = wm.needsNavigationBar();
++        } catch (RemoteException e) {
++        }
+ 
+-            if (needsNavigationBar) {
+-                prefScreen.removePreference(mDisableNavigationKeys);
+-            } else {
+-                // Remove keys that can be provided by the navbar
+-                updateDisableNavkeysOption();
+-                mNavigationPreferencesCat.setEnabled(mDisableNavigationKeys.isChecked());
+-                updateDisableNavkeysCategories(mDisableNavigationKeys.isChecked());
+-            }
+-        } else {
++        if (needsNavigationBar) {
+             prefScreen.removePreference(mDisableNavigationKeys);
++        } else {
++            // Expose on-screen navigation bar toggle even on devices without hw key disabler
++            updateDisableNavkeysOption();
++            mNavigationPreferencesCat.setEnabled(mDisableNavigationKeys.isChecked());
++            updateDisableNavkeysCategories(mDisableNavigationKeys.isChecked());
+         }
+ 
+         if (hasPowerKey) {
+@@ -295,13 +291,19 @@ public class ButtonSettings extends SettingsPreferenceFragment implements
+                 menuCategory.removePreference(findPreference(LineageSettings.System.MENU_WAKE_SCREEN));
+             }
+ 
++            Action defaultMenuLongPressAction = Action.fromIntSafe(res.getInteger(
++                    org.lineageos.platform.internal.R.integer.config_longPressOnMenuBehavior));
++            Action defaultMenuPressAction = (defaultMenuLongPressAction == Action.MENU)
++                    ? Action.APP_SWITCH : Action.MENU;
+             Action pressAction = Action.fromSettings(resolver,
+-                    LineageSettings.System.KEY_MENU_ACTION, Action.MENU);
++                    LineageSettings.System.KEY_MENU_ACTION, defaultMenuPressAction);
+             mMenuPressAction = initList(KEY_MENU_PRESS, pressAction);
+ 
+             Action longPressAction = Action.fromSettings(resolver,
+                         LineageSettings.System.KEY_MENU_LONG_PRESS_ACTION,
+-                        hasAssistKey ? Action.NOTHING : Action.APP_SWITCH);
++                        defaultMenuLongPressAction == Action.NOTHING
++                                ? (hasAssistKey ? Action.NOTHING : Action.APP_SWITCH)
++                                : defaultMenuLongPressAction);
+             mMenuLongPressAction = initList(KEY_MENU_LONG_PRESS, longPressAction);
+ 
+             hasAnyBindableKey = true;
+@@ -395,8 +397,7 @@ public class ButtonSettings extends SettingsPreferenceFragment implements
+             boolean hasNavBar = WindowManagerGlobal.getWindowManagerService().hasNavigationBar()
+                     || forceNavbar;
+ 
+-            if (!hasNavBar && (needsNavigationBar ||
+-                    !hardware.isSupported(LineageHardwareManager.FEATURE_KEY_DISABLE))) {
++            if (!hasNavBar && needsNavigationBar) {
+                     // Hide navigation bar category
+                     prefScreen.removePreference(mNavigationPreferencesCat);
+             }

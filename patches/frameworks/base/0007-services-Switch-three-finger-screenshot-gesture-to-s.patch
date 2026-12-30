@@ -1,0 +1,87 @@
+From d4db5312fa3a5bbb91f963fd90939129b3c69b80 Mon Sep 17 00:00:00 2001
+From: karyl <karyl@localhost>
+Date: Wed, 30 Dec 2026 09:25:05 +0700
+Subject: [PATCH] services: Switch three-finger screenshot gesture to sideways
+ swipe
+
+Change-Id: Ic4e3393204d8c61502b2a19442b99de48fc44234
+---
+ .../policy/SwipeToScreenshotListener.java     | 26 ++++++++++++-------
+ 1 file changed, 17 insertions(+), 9 deletions(-)
+
+diff --git a/services/core/java/com/android/server/policy/SwipeToScreenshotListener.java b/services/core/java/com/android/server/policy/SwipeToScreenshotListener.java
+index 37b87d99dc8..e39cf52cb95 100644
+--- a/services/core/java/com/android/server/policy/SwipeToScreenshotListener.java
++++ b/services/core/java/com/android/server/policy/SwipeToScreenshotListener.java
+@@ -23,7 +23,7 @@ import android.view.MotionEvent;
+ import android.view.WindowManagerPolicy.PointerEventListener;
+ 
+ /**
+- * Lightweight three-finger downward swipe listener for fullscreen screenshots.
++ * Lightweight three-finger horizontal (sideways) swipe listener for fullscreen screenshots.
+  */
+ public class SwipeToScreenshotListener implements PointerEventListener {
+     private static final int THREE_GESTURE_STATE_NONE = 0;
+@@ -33,10 +33,10 @@ public class SwipeToScreenshotListener implements PointerEventListener {
+     private static final int THREE_GESTURE_STATE_NO_DETECT = 4;
+ 
+     private static final long MAX_TIME_DELTA_MS = 500L;
+-    private static final float UPWARD_CANCEL_SLOP_PX = 40f;
+ 
+     private final Context mContext;
+     private final Callbacks mCallbacks;
++    private final float[] mInitMotionX = new float[3];
+     private final float[] mInitMotionY = new float[3];
+     private final int[] mPointerIds = new int[3];
+ 
+@@ -79,23 +79,30 @@ public class SwipeToScreenshotListener implements PointerEventListener {
+                         mThreeGestureState = THREE_GESTURE_STATE_DETECTED_FALSE;
+                         break;
+                     }
+-                    boolean allPastThreshold = true;
++                    boolean allLeft = true;
++                    boolean allRight = true;
+                     for (int i = 0; i < 3; i++) {
+                         final int index = event.findPointerIndex(mPointerIds[i]);
+                         if (index < 0) {
+                             mThreeGestureState = THREE_GESTURE_STATE_DETECTED_FALSE;
+                             return;
+                         }
+-                        final float deltaY = event.getY(index) - mInitMotionY[i];
+-                        if (deltaY < -UPWARD_CANCEL_SLOP_PX) {
++                        final float dx = event.getX(index) - mInitMotionX[i];
++                        final float dy = event.getY(index) - mInitMotionY[i];
++                        final float absDx = Math.abs(dx);
++                        final float absDy = Math.abs(dy);
++                        if (absDy >= mThreeGestureThreshold && absDy >= absDx) {
+                             mThreeGestureState = THREE_GESTURE_STATE_DETECTED_FALSE;
+                             return;
+                         }
+-                        if (deltaY < mThreeGestureThreshold) {
+-                            allPastThreshold = false;
++                        if (!(dx <= -mThreeGestureThreshold && absDx > absDy)) {
++                            allLeft = false;
++                        }
++                        if (!(dx >= mThreeGestureThreshold && absDx > absDy)) {
++                            allRight = false;
+                         }
+                     }
+-                    if (allPastThreshold) {
++                    if (allLeft || allRight) {
+                         mThreeGestureState = THREE_GESTURE_STATE_DETECTED_TRUE;
+                         mCallbacks.onSwipeThreeFinger();
+                     }
+@@ -118,11 +125,12 @@ public class SwipeToScreenshotListener implements PointerEventListener {
+     private void startDetecting(MotionEvent event) {
+         final DisplayMetrics dm = mContext.getResources().getDisplayMetrics();
+         final int dpThreshold = (int) (150f * dm.density);
+-        final int screenThreshold = dm.heightPixels / 6;
++        final int screenThreshold = dm.widthPixels / 4;
+         mThreeGestureThreshold = Math.max(100, Math.min(dpThreshold, screenThreshold));
+         mDownTime = event.getEventTime();
+         for (int i = 0; i < 3; i++) {
+             mPointerIds[i] = event.getPointerId(i);
++            mInitMotionX[i] = event.getX(i);
+             mInitMotionY[i] = event.getY(i);
+         }
+         mThreeGestureState = THREE_GESTURE_STATE_DETECTING;

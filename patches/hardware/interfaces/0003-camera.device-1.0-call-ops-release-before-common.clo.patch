@@ -1,0 +1,25 @@
+From 6fa2426556f78ad22f2c390225a2f023da4e6f81 Mon Sep 17 00:00:00 2001
+From: karyl <karyl@localhost>
+Date: Fri, 25 Dec 2026 22:11:57 +0700
+Subject: [PATCH] camera.device@1.0: call ops->release() before common.close()
+ in closeLocked()
+
+Change-Id: I141d67339b8736ce2ac60b9ca9f014ef69b68567
+---
+ camera/device/1.0/default/CameraDevice.cpp | 3 +++
+ 1 file changed, 3 insertions(+)
+
+diff --git a/camera/device/1.0/default/CameraDevice.cpp b/camera/device/1.0/default/CameraDevice.cpp
+index 116963b9..045fd23b 100644
+--- a/camera/device/1.0/default/CameraDevice.cpp
++++ b/camera/device/1.0/default/CameraDevice.cpp
+@@ -1054,6 +1054,9 @@ Return<void> CameraDevice::close() {
+ void CameraDevice::closeLocked() {
+     ALOGI("Closing camera %s", mCameraId.c_str());
+     if(mDevice) {
++        if (mDevice->ops && mDevice->ops->release) {
++            mDevice->ops->release(mDevice);
++        }
+         int rc = mDevice->common.close(&mDevice->common);
+         if (rc != OK) {
+             ALOGE("Could not close camera %s: %d", mCameraId.c_str(), rc);

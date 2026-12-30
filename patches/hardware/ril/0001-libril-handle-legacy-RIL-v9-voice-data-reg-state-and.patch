@@ -1,0 +1,171 @@
+From 5380ac7fb0b67461e46cd95093e9f58ecd7d403b Mon Sep 17 00:00:00 2001
+From: karyl <karyl@localhost>
+Date: Mon, 28 Dec 2026 14:09:03 +0700
+Subject: [PATCH] libril: handle legacy RIL v9 voice/data reg state and SIM
+ card status responses
+
+Change-Id: I9c12d25fa87d805fed3d23342b8d991033d9e94e
+---
+ libril/ril_service.cpp | 122 +++++++++++++++++++++++++++--------------
+ 1 file changed, 80 insertions(+), 42 deletions(-)
+
+diff --git a/libril/ril_service.cpp b/libril/ril_service.cpp
+index d49f772..c9bd41d 100644
+--- a/libril/ril_service.cpp
++++ b/libril/ril_service.cpp
+@@ -3013,36 +3013,63 @@ int radio::getIccCardStatusResponse(int slotId,
+         RadioResponseInfo responseInfo = {};
+         populateResponseInfo(responseInfo, serial, responseType, e);
+         CardStatus cardStatus = {};
+-        RIL_CardStatus_v6 *p_cur = ((RIL_CardStatus_v6 *) response);
+-        if (response == NULL || responseLen != sizeof(RIL_CardStatus_v6)
+-                || p_cur->gsm_umts_subscription_app_index >= p_cur->num_applications
+-                || p_cur->cdma_subscription_app_index >= p_cur->num_applications
+-                || p_cur->ims_subscription_app_index >= p_cur->num_applications) {
++        if (response == NULL || (responseLen != sizeof(RIL_CardStatus_v6)
++                && responseLen != sizeof(RIL_CardStatus_v5))) {
+             RLOGE("getIccCardStatusResponse: Invalid response");
+             if (e == RIL_E_SUCCESS) responseInfo.error = RadioError::INVALID_RESPONSE;
+         } else {
+-            cardStatus.cardState = (CardState) p_cur->card_state;
+-            cardStatus.universalPinState = (PinState) p_cur->universal_pin_state;
+-            cardStatus.gsmUmtsSubscriptionAppIndex = p_cur->gsm_umts_subscription_app_index;
+-            cardStatus.cdmaSubscriptionAppIndex = p_cur->cdma_subscription_app_index;
+-            cardStatus.imsSubscriptionAppIndex = p_cur->ims_subscription_app_index;
+-
+-            RIL_AppStatus *rilAppStatus = p_cur->applications;
+-            cardStatus.applications.resize(p_cur->num_applications);
+-            AppStatus *appStatus = cardStatus.applications.data();
+-#if VDBG
+-            RLOGD("getIccCardStatusResponse: num_applications %d", p_cur->num_applications);
+-#endif
+-            for (int i = 0; i < p_cur->num_applications; i++) {
+-                appStatus[i].appType = (AppType) rilAppStatus[i].app_type;
+-                appStatus[i].appState = (AppState) rilAppStatus[i].app_state;
+-                appStatus[i].persoSubstate = (PersoSubstate) rilAppStatus[i].perso_substate;
+-                appStatus[i].aidPtr = convertCharPtrToHidlString(rilAppStatus[i].aid_ptr);
+-                appStatus[i].appLabelPtr = convertCharPtrToHidlString(
+-                        rilAppStatus[i].app_label_ptr);
+-                appStatus[i].pin1Replaced = rilAppStatus[i].pin1_replaced;
+-                appStatus[i].pin1 = (PinState) rilAppStatus[i].pin1;
+-                appStatus[i].pin2 = (PinState) rilAppStatus[i].pin2;
++            int num_applications = 0;
++            RIL_AppStatus *rilAppStatus = NULL;
++            if (responseLen == sizeof(RIL_CardStatus_v6)) {
++                RIL_CardStatus_v6 *p_cur = ((RIL_CardStatus_v6 *) response);
++                cardStatus.cardState = (CardState) p_cur->card_state;
++                cardStatus.universalPinState = (PinState) p_cur->universal_pin_state;
++                cardStatus.gsmUmtsSubscriptionAppIndex = p_cur->gsm_umts_subscription_app_index;
++                cardStatus.cdmaSubscriptionAppIndex = p_cur->cdma_subscription_app_index;
++                cardStatus.imsSubscriptionAppIndex = p_cur->ims_subscription_app_index;
++                num_applications = p_cur->num_applications;
++                rilAppStatus = p_cur->applications;
++            } else {
++                RIL_CardStatus_v5 *p_cur = ((RIL_CardStatus_v5 *) response);
++                cardStatus.cardState = (CardState) p_cur->card_state;
++                cardStatus.universalPinState = (PinState) p_cur->universal_pin_state;
++                cardStatus.gsmUmtsSubscriptionAppIndex = p_cur->gsm_umts_subscription_app_index;
++                cardStatus.cdmaSubscriptionAppIndex = p_cur->cdma_subscription_app_index;
++                cardStatus.imsSubscriptionAppIndex = -1;
++                num_applications = p_cur->num_applications;
++                rilAppStatus = p_cur->applications;
++            }
++
++            if (num_applications < 0 || num_applications > RIL_CARD_MAX_APPS) {
++                RLOGE("getIccCardStatusResponse: Invalid num_applications %d", num_applications);
++                if (e == RIL_E_SUCCESS) responseInfo.error = RadioError::INVALID_RESPONSE;
++            } else {
++                if (cardStatus.gsmUmtsSubscriptionAppIndex >= num_applications) {
++                    cardStatus.gsmUmtsSubscriptionAppIndex = -1;
++                }
++                if (cardStatus.cdmaSubscriptionAppIndex >= num_applications) {
++                    cardStatus.cdmaSubscriptionAppIndex = -1;
++                }
++                if (cardStatus.imsSubscriptionAppIndex >= num_applications) {
++                    cardStatus.imsSubscriptionAppIndex = -1;
++                }
++
++                cardStatus.applications.resize(num_applications);
++                AppStatus *appStatus = cardStatus.applications.data();
++#if VDBG
++                RLOGD("getIccCardStatusResponse: num_applications %d", num_applications);
++#endif
++                for (int i = 0; i < num_applications; i++) {
++                    appStatus[i].appType = (AppType) rilAppStatus[i].app_type;
++                    appStatus[i].appState = (AppState) rilAppStatus[i].app_state;
++                    appStatus[i].persoSubstate = (PersoSubstate) rilAppStatus[i].perso_substate;
++                    appStatus[i].aidPtr = convertCharPtrToHidlString(rilAppStatus[i].aid_ptr);
++                    appStatus[i].appLabelPtr = convertCharPtrToHidlString(
++                            rilAppStatus[i].app_label_ptr);
++                    appStatus[i].pin1Replaced = rilAppStatus[i].pin1_replaced;
++                    appStatus[i].pin1 = (PinState) rilAppStatus[i].pin1;
++                    appStatus[i].pin2 = (PinState) rilAppStatus[i].pin2;
++                }
+             }
+         }
+ 
+@@ -3803,20 +3830,27 @@ int radio::getVoiceRegistrationStateResponse(int slotId,
+                RLOGE("getVoiceRegistrationStateResponse Invalid response: NULL");
+                if (e == RIL_E_SUCCESS) responseInfo.error = RadioError::INVALID_RESPONSE;
+         } else if (s_vendorFunctions->version <= 14) {
+-            if (numStrings != 15) {
++            if (numStrings < 1) {
+                 RLOGE("getVoiceRegistrationStateResponse Invalid response: NULL");
+                 if (e == RIL_E_SUCCESS) responseInfo.error = RadioError::INVALID_RESPONSE;
+             } else {
+                 char **resp = (char **) response;
+                 voiceRegResponse.regState = (RegState) ATOI_NULL_HANDLED_DEF(resp[0], 4);
+-                voiceRegResponse.rat = ATOI_NULL_HANDLED(resp[3]);
+-                voiceRegResponse.cssSupported = ATOI_NULL_HANDLED_DEF(resp[7], 0);
+-                voiceRegResponse.roamingIndicator = ATOI_NULL_HANDLED(resp[10]);
+-                voiceRegResponse.systemIsInPrl = ATOI_NULL_HANDLED_DEF(resp[11], 0);
+-                voiceRegResponse.defaultRoamingIndicator = ATOI_NULL_HANDLED_DEF(resp[12], 0);
+-                voiceRegResponse.reasonForDenial = ATOI_NULL_HANDLED_DEF(resp[13], 0);
+-                fillCellIdentityFromVoiceRegStateResponseString(voiceRegResponse.cellIdentity,
+-                        numStrings, resp);
++                voiceRegResponse.rat = (numStrings > 3) ? ATOI_NULL_HANDLED(resp[3]) : 0;
++                voiceRegResponse.cssSupported =
++                        (numStrings > 7) ? ATOI_NULL_HANDLED_DEF(resp[7], 0) : 0;
++                voiceRegResponse.roamingIndicator =
++                        (numStrings > 10) ? ATOI_NULL_HANDLED(resp[10]) : 0;
++                voiceRegResponse.systemIsInPrl =
++                        (numStrings > 11) ? ATOI_NULL_HANDLED_DEF(resp[11], 0) : 0;
++                voiceRegResponse.defaultRoamingIndicator =
++                        (numStrings > 12) ? ATOI_NULL_HANDLED_DEF(resp[12], 0) : 0;
++                voiceRegResponse.reasonForDenial =
++                        (numStrings > 13) ? ATOI_NULL_HANDLED_DEF(resp[13], 0) : 0;
++                if (numStrings > 3) {
++                    fillCellIdentityFromVoiceRegStateResponseString(voiceRegResponse.cellIdentity,
++                            numStrings, resp);
++                }
+             }
+         } else {
+             RIL_VoiceRegistrationStateResponse *voiceRegState =
+@@ -3866,17 +3900,21 @@ int radio::getDataRegistrationStateResponse(int slotId,
+             if (e == RIL_E_SUCCESS) responseInfo.error = RadioError::INVALID_RESPONSE;
+         } else if (s_vendorFunctions->version <= 14) {
+             int numStrings = responseLen / sizeof(char *);
+-            if ((numStrings != 6) && (numStrings != 11)) {
++            if (numStrings < 1) {
+                 RLOGE("getDataRegistrationStateResponse Invalid response: NULL");
+                 if (e == RIL_E_SUCCESS) responseInfo.error = RadioError::INVALID_RESPONSE;
+             } else {
+                 char **resp = (char **) response;
+                 dataRegResponse.regState = (RegState) ATOI_NULL_HANDLED_DEF(resp[0], 4);
+-                dataRegResponse.rat =  ATOI_NULL_HANDLED_DEF(resp[3], 0);
+-                dataRegResponse.reasonDataDenied =  ATOI_NULL_HANDLED(resp[4]);
+-                dataRegResponse.maxDataCalls =  ATOI_NULL_HANDLED_DEF(resp[5], 1);
+-                fillCellIdentityFromDataRegStateResponseString(dataRegResponse.cellIdentity,
+-                        numStrings, resp);
++                dataRegResponse.rat = (numStrings > 3) ? ATOI_NULL_HANDLED_DEF(resp[3], 0) : 0;
++                dataRegResponse.reasonDataDenied =
++                        (numStrings > 4) ? ATOI_NULL_HANDLED(resp[4]) : -1;
++                dataRegResponse.maxDataCalls =
++                        (numStrings > 5) ? ATOI_NULL_HANDLED_DEF(resp[5], 1) : 1;
++                if (numStrings > 3) {
++                    fillCellIdentityFromDataRegStateResponseString(dataRegResponse.cellIdentity,
++                            numStrings, resp);
++                }
+             }
+         } else {
+             RIL_DataRegistrationStateResponse *dataRegState =

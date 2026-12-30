@@ -1,0 +1,63 @@
+From d7a64ac70b49a95fc6b1854424f908af9a12baa6 Mon Sep 17 00:00:00 2001
+From: karyl <karyl@localhost>
+Date: Fri, 25 Dec 2026 19:57:45 +0700
+Subject: [PATCH] sensors@1.0: allow SENSORS_DEVICE_API_VERSION_1_1 HALs with
+ safe batch/flush guards
+
+Change-Id: I12eb45eac4c168cf83799e651a3187eea82ebbd6
+---
+ sensors/1.0/default/Sensors.cpp | 31 +++++++++++++++++++++++--------
+ 1 file changed, 23 insertions(+), 8 deletions(-)
+
+diff --git a/sensors/1.0/default/Sensors.cpp b/sensors/1.0/default/Sensors.cpp
+index 1100dd6a..550e9571 100644
+--- a/sensors/1.0/default/Sensors.cpp
++++ b/sensors/1.0/default/Sensors.cpp
+@@ -95,7 +95,7 @@ Sensors::Sensors()
+ 
+     // Require all the old HAL APIs to be present except for injection, which
+     // is considered optional.
+-    CHECK_GE(getHalDeviceVersion(), SENSORS_DEVICE_API_VERSION_1_3);
++    CHECK_GE(getHalDeviceVersion(), SENSORS_DEVICE_API_VERSION_1_1);
+ 
+     if (getHalDeviceVersion() == SENSORS_DEVICE_API_VERSION_1_4) {
+         if (mSensorDevice->inject_sensor_data == nullptr) {
+@@ -235,16 +235,31 @@ Return<Result> Sensors::batch(
+         int32_t sensor_handle,
+         int64_t sampling_period_ns,
+         int64_t max_report_latency_ns) {
+-    return ResultFromStatus(
+-            mSensorDevice->batch(
+-                mSensorDevice,
+-                sensor_handle,
+-                0, /*flags*/
+-                sampling_period_ns,
+-                max_report_latency_ns));
++    if (getHalDeviceVersion() >= SENSORS_DEVICE_API_VERSION_1_1
++            && mSensorDevice->batch != nullptr) {
++        return ResultFromStatus(
++                mSensorDevice->batch(
++                    mSensorDevice,
++                    sensor_handle,
++                    0, /*flags*/
++                    sampling_period_ns,
++                    max_report_latency_ns));
++    }
++    if (mSensorDevice->setDelay != nullptr) {
++        return ResultFromStatus(
++                mSensorDevice->setDelay(
++                    reinterpret_cast<sensors_poll_device_t *>(mSensorDevice),
++                    sensor_handle,
++                    sampling_period_ns));
++    }
++    return Result::INVALID_OPERATION;
+ }
+ 
+ Return<Result> Sensors::flush(int32_t sensor_handle) {
++    if (getHalDeviceVersion() < SENSORS_DEVICE_API_VERSION_1_1
++            || mSensorDevice->flush == nullptr) {
++        return Result::INVALID_OPERATION;
++    }
+     return ResultFromStatus(mSensorDevice->flush(mSensorDevice, sensor_handle));
+ }
+ 

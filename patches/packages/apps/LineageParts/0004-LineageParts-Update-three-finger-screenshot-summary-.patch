@@ -1,0 +1,24 @@
+From d2b3af4270d1b23b1eb5f4274aca3746a9fe0127 Mon Sep 17 00:00:00 2001
+From: karyl <karyl@localhost>
+Date: Wed, 30 Dec 2026 11:04:30 +0700
+Subject: [PATCH] LineageParts: Update three-finger screenshot summary for
+ bottom 2/3 swipe-down
+
+Change-Id: I256463e54463344f377ab74a2a2d4e17b5d1e560
+---
+ res/values/strings.xml | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/res/values/strings.xml b/res/values/strings.xml
+index 226594c..64e8065 100644
+--- a/res/values/strings.xml
++++ b/res/values/strings.xml
+@@ -229,7 +229,7 @@
+     <string name="extras_title">Extras</string>
+     <string name="additional_buttons_title">Additional buttons</string>
+     <string name="three_finger_gesture_title">Swipe to screenshot (Three fingers)</string>
+-    <string name="three_finger_gesture_summary">Swipe sideways with three fingers to take a screenshot</string>
++    <string name="three_finger_gesture_summary">Swipe down with three fingers below the top third of the screen to take a screenshot</string>
+ 
+     <!-- Key backlight -->
+     <string name="button_backlight_title">Backlight</string>

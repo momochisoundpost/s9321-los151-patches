@@ -1,0 +1,116 @@
+From 73297b59bdbdaa46e00a254a3027f0afa63a63df Mon Sep 17 00:00:00 2001
+From: karyl <karyl@localhost>
+Date: Fri, 25 Dec 2026 11:23:56 +0700
+Subject: [PATCH] base: Add microG FAKE_PACKAGE_SIGNATURE spoofing and
+ Menu->Recents default
+
+Change-Id: Ibbf0cb344df0b1ecb7e56a497304494ec65fa876
+---
+ api/system-current.txt                        |  1 +
+ core/res/AndroidManifest.xml                  |  7 ++++++
+ core/res/res/values/strings.xml               |  5 ++++
+ .../server/pm/PackageManagerService.java      | 23 +++++++++++++++++--
+ .../server/policy/PhoneWindowManager.java     |  3 +--
+ 5 files changed, 35 insertions(+), 4 deletions(-)
+
+diff --git a/api/system-current.txt b/api/system-current.txt
+index 2bc8a929cf4..8d8cb3de3a0 100644
+--- a/api/system-current.txt
++++ b/api/system-current.txt
+@@ -109,6 +109,7 @@ package android {
+     field public static final java.lang.String DUMP = "android.permission.DUMP";
+     field public static final java.lang.String EXPAND_STATUS_BAR = "android.permission.EXPAND_STATUS_BAR";
+     field public static final java.lang.String FACTORY_TEST = "android.permission.FACTORY_TEST";
++    field public static final java.lang.String FAKE_PACKAGE_SIGNATURE = "android.permission.FAKE_PACKAGE_SIGNATURE";
+     field public static final java.lang.String FORCE_BACK = "android.permission.FORCE_BACK";
+     field public static final java.lang.String FORCE_STOP_PACKAGES = "android.permission.FORCE_STOP_PACKAGES";
+     field public static final java.lang.String GET_ACCOUNTS = "android.permission.GET_ACCOUNTS";
+diff --git a/core/res/AndroidManifest.xml b/core/res/AndroidManifest.xml
+index 5025578fea0..8b57a6f565b 100644
+--- a/core/res/AndroidManifest.xml
++++ b/core/res/AndroidManifest.xml
+@@ -2825,6 +2825,13 @@
+     <!-- @SystemApi Allows an application to change whether an application component (other than its own) is
+          enabled or not.
+          <p>Not for use by third-party applications. -->
++    <!-- @hide Allows an application to spoof its package signature (microG) -->
++    <permission android:name="android.permission.FAKE_PACKAGE_SIGNATURE"
++        android:permissionGroup="android.permission-group.SYSTEM_TOOLS"
++        android:protectionLevel="dangerous"
++        android:label="@string/permlab_fakePackageSignature"
++        android:description="@string/permdesc_fakePackageSignature" />
++
+     <permission android:name="android.permission.CHANGE_COMPONENT_ENABLED_STATE"
+         android:protectionLevel="signature|privileged" />
+ 
+diff --git a/core/res/res/values/strings.xml b/core/res/res/values/strings.xml
+index a65176ffd14..3b7925cf8d3 100644
+--- a/core/res/res/values/strings.xml
++++ b/core/res/res/values/strings.xml
+@@ -4667,4 +4667,9 @@
+ 
+     <!-- Popup window default title to be read by a screen reader-->
+     <string name="popup_window_default_title">Popup Window</string>
++
++    <!-- Title of an application permission, listed so the user can choose whether they want to allow the application to do this. -->
++    <string name="permlab_fakePackageSignature">Spoof package signature</string>
++    <!-- Description of an application permission, listed so the user can choose whether they want to allow the application to do this. -->
++    <string name="permdesc_fakePackageSignature">Allows the app to pretend to be a different app. Malicious applications might be able to use this to access private application data. Legitimate uses include an emulator pretending to be what it emulates. Grant this permission with caution only!</string>
+ </resources>
+diff --git a/services/core/java/com/android/server/pm/PackageManagerService.java b/services/core/java/com/android/server/pm/PackageManagerService.java
+index 743d469a307..03b2761e0a9 100644
+--- a/services/core/java/com/android/server/pm/PackageManagerService.java
++++ b/services/core/java/com/android/server/pm/PackageManagerService.java
+@@ -3920,6 +3920,23 @@ public class PackageManagerService extends IPackageManager.Stub
+         return false;
+     }
+ 
++    private PackageInfo mayFakeSignature(PackageParser.Package p, PackageInfo pi,
++            Set<String> permissions) {
++        try {
++            if (permissions.contains("android.permission.FAKE_PACKAGE_SIGNATURE")
++                    && p.applicationInfo.targetSdkVersion > Build.VERSION_CODES.LOLLIPOP_MR1
++                    && p.mAppMetaData != null) {
++                String sig = p.mAppMetaData.getString("fake-signature");
++                if (sig != null) {
++                    pi.signatures = new Signature[] {new Signature(sig)};
++                }
++            }
++        } catch (Throwable t) {
++            Log.w("PackageManagerService.FAKE_PACKAGE_SIGNATURE", t);
++        }
++        return pi;
++    }
++
+     private PackageInfo generatePackageInfo(PackageSetting ps, int flags, int userId) {
+         if (!sUserManager.exists(userId)) return null;
+         if (ps == null) {
+@@ -3970,8 +3987,10 @@ public class PackageManagerService extends IPackageManager.Stub
+             flags |= MATCH_ANY_USER;
+         }
+ 
+-        PackageInfo packageInfo = PackageParser.generatePackageInfo(p, gids, flags,
+-                ps.firstInstallTime, ps.lastUpdateTime, permissions, state, userId);
++        PackageInfo packageInfo = mayFakeSignature(p,
++                PackageParser.generatePackageInfo(p, gids, flags,
++                        ps.firstInstallTime, ps.lastUpdateTime, permissions, state, userId),
++                permissions);
+ 
+         if (packageInfo == null) {
+             return null;
+diff --git a/services/core/java/com/android/server/policy/PhoneWindowManager.java b/services/core/java/com/android/server/policy/PhoneWindowManager.java
+index dcaa30ff37a..6193d7aa98a 100644
+--- a/services/core/java/com/android/server/policy/PhoneWindowManager.java
++++ b/services/core/java/com/android/server/policy/PhoneWindowManager.java
+@@ -2479,10 +2479,9 @@ public class PhoneWindowManager implements WindowManagerPolicy {
+         final Resources res = mContext.getResources();
+ 
+         // Initialize all assignments to sane defaults.
+-        mMenuPressAction = Action.MENU;
+-
+         mMenuLongPressAction = Action.fromIntSafe(res.getInteger(
+                 org.lineageos.platform.internal.R.integer.config_longPressOnMenuBehavior));
++        mMenuPressAction = (mMenuLongPressAction == Action.MENU) ? Action.APP_SWITCH : Action.MENU;
+ 
+         if (mMenuLongPressAction == Action.NOTHING &&
+                (hasMenu && !hasAssist)) {

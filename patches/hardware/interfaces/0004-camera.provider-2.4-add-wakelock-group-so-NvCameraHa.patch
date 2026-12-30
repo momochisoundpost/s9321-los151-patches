@@ -1,0 +1,24 @@
+From 6cce236f0913a5095e46dc36eda3ac24a90fd895 Mon Sep 17 00:00:00 2001
+From: karyl <karyl@localhost>
+Date: Fri, 25 Dec 2026 22:16:49 +0700
+Subject: [PATCH] camera.provider@2.4: add wakelock group so
+ NvCameraHal::release() can acquire wake_lock
+
+Change-Id: Ie87606a0bb3eda597f3793b83fc21809a23ed5cc
+---
+ .../2.4/default/android.hardware.camera.provider@2.4-service.rc | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/camera/provider/2.4/default/android.hardware.camera.provider@2.4-service.rc b/camera/provider/2.4/default/android.hardware.camera.provider@2.4-service.rc
+index 2bf309b4..7bb0547f 100644
+--- a/camera/provider/2.4/default/android.hardware.camera.provider@2.4-service.rc
++++ b/camera/provider/2.4/default/android.hardware.camera.provider@2.4-service.rc
+@@ -1,7 +1,7 @@
+ service camera-provider-2-4 /vendor/bin/hw/android.hardware.camera.provider@2.4-service
+     class hal
+     user cameraserver
+-    group audio camera input drmrpc
++    group audio camera input drmrpc wakelock
+     ioprio rt 4
+     capabilities SYS_NICE
+     writepid /dev/cpuset/camera-daemon/tasks /dev/stune/top-app/tasks

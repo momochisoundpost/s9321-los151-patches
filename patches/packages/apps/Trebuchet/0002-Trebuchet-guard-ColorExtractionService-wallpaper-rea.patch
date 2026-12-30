@@ -1,0 +1,100 @@
+From fb73eb6efefa1d8f8f386b8955eb0b4561c0933a Mon Sep 17 00:00:00 2001
+From: karyl <karyl@localhost>
+Date: Tue, 29 Dec 2026 21:39:21 +0700
+Subject: [PATCH] Trebuchet: guard ColorExtractionService wallpaper reads
+ against SecurityException
+
+Change-Id: I3ba4fc4357dd64e92e0112ec03b509d32a5cfa2a
+---
+ .../dynamicui/ColorExtractionService.java     | 50 ++++++++++++++-----
+ 1 file changed, 37 insertions(+), 13 deletions(-)
+
+diff --git a/src/com/android/launcher3/dynamicui/ColorExtractionService.java b/src/com/android/launcher3/dynamicui/ColorExtractionService.java
+index b9dd3b5..9a51e45 100644
+--- a/src/com/android/launcher3/dynamicui/ColorExtractionService.java
++++ b/src/com/android/launcher3/dynamicui/ColorExtractionService.java
+@@ -140,17 +140,25 @@ public class ColorExtractionService extends JobService {
+                 if (bitmap != null) {
+                     return Palette.from(bitmap).clearFilters().generate();
+                 }
++            } catch (SecurityException e) {
++                Log.w(TAG, "No permission to read wallpaper for hotseat palette", e);
++                return null;
+             } catch (IOException | NullPointerException e) {
+                 Log.e(TAG, "Fetching partial bitmap failed, trying old method", e);
+             }
+         }
+ 
+-        Bitmap wallpaper = ((BitmapDrawable) wallpaperManager.getDrawable()).getBitmap();
+-        return Palette.from(wallpaper)
+-                .setRegion(0, (int) (wallpaper.getHeight() * (1f - HOTSEAT_FRACTION)),
+-                        wallpaper.getWidth(), wallpaper.getHeight())
+-                .clearFilters()
+-                .generate();
++        try {
++            Bitmap wallpaper = ((BitmapDrawable) wallpaperManager.getDrawable()).getBitmap();
++            return Palette.from(wallpaper)
++                    .setRegion(0, (int) (wallpaper.getHeight() * (1f - HOTSEAT_FRACTION)),
++                            wallpaper.getWidth(), wallpaper.getHeight())
++                    .clearFilters()
++                    .generate();
++        } catch (SecurityException e) {
++            Log.w(TAG, "No permission to read wallpaper drawable for hotseat palette", e);
++            return null;
++        }
+     }
+ 
+     @TargetApi(Build.VERSION_CODES.N)
+@@ -171,16 +179,24 @@ public class ColorExtractionService extends JobService {
+                 if (bitmap != null) {
+                     return Palette.from(bitmap).clearFilters().generate();
+                 }
++            } catch (SecurityException e) {
++                Log.w(TAG, "No permission to read wallpaper for status bar palette", e);
++                return null;
+             } catch (IOException | NullPointerException e) {
+                 Log.e(TAG, "Fetching partial bitmap failed, trying old method", e);
+             }
+         }
+ 
+-        Bitmap wallpaper = ((BitmapDrawable) wallpaperManager.getDrawable()).getBitmap();
+-        return Palette.from(wallpaper)
+-                .setRegion(0, 0, wallpaper.getWidth(), statusBarHeight)
+-                .clearFilters()
+-                .generate();
++        try {
++            Bitmap wallpaper = ((BitmapDrawable) wallpaperManager.getDrawable()).getBitmap();
++            return Palette.from(wallpaper)
++                    .setRegion(0, 0, wallpaper.getWidth(), statusBarHeight)
++                    .clearFilters()
++                    .generate();
++        } catch (SecurityException e) {
++            Log.w(TAG, "No permission to read wallpaper drawable for status bar palette", e);
++            return null;
++        }
+     }
+ 
+     @TargetApi(Build.VERSION_CODES.N)
+@@ -193,12 +209,20 @@ public class ColorExtractionService extends JobService {
+                 if (bitmap != null) {
+                     return Palette.from(bitmap).clearFilters().generate();
+                 }
++            } catch (SecurityException e) {
++                Log.w(TAG, "No permission to read wallpaper for theme palette", e);
++                return null;
+             } catch (IOException | NullPointerException e) {
+                 Log.e(TAG, "Fetching partial bitmap failed, trying old method", e);
+             }
+         }
+ 
+-        Bitmap wallpaper = ((BitmapDrawable) wallpaperManager.getDrawable()).getBitmap();
+-        return Palette.from(wallpaper).clearFilters().generate();
++        try {
++            Bitmap wallpaper = ((BitmapDrawable) wallpaperManager.getDrawable()).getBitmap();
++            return Palette.from(wallpaper).clearFilters().generate();
++        } catch (SecurityException e) {
++            Log.w(TAG, "No permission to read wallpaper drawable for theme palette", e);
++            return null;
++        }
+     }
+ }

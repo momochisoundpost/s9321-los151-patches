@@ -1,0 +1,23 @@
+From 294333361b7301204097fbb1c5b1095cafd62b56 Mon Sep 17 00:00:00 2001
+From: karyl <karyl@localhost>
+Date: Fri, 25 Dec 2026 21:21:57 +0700
+Subject: [PATCH] fs_mgr: initialize max_comp_streams to -1 so ZRAM works on
+ Linux 3.4
+
+Change-Id: Iab6b21c3e3e5b3ea124f3493293e29f3913be2b0
+---
+ fs_mgr/fs_mgr_fstab.cpp | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/fs_mgr/fs_mgr_fstab.cpp b/fs_mgr/fs_mgr_fstab.cpp
+index ccb4d71..c293311 100644
+--- a/fs_mgr/fs_mgr_fstab.cpp
++++ b/fs_mgr/fs_mgr_fstab.cpp
+@@ -210,6 +210,7 @@ static int parse_flags(char *flags, struct flag_list *fl,
+         memset(flag_vals, 0, sizeof(*flag_vals));
+         flag_vals->partnum = -1;
+         flag_vals->swap_prio = -1; /* negative means it wasn't specified. */
++        flag_vals->max_comp_streams = -1; /* negative means it wasn't specified. */
+     }
+ 
+     /* initialize fs_options to the null string */

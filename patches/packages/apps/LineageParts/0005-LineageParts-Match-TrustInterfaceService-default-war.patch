@@ -1,0 +1,37 @@
+From a640c32bfce66218d9936bee107d0b4548608627 Mon Sep 17 00:00:00 2001
+From: karyl <karyl@localhost>
+Date: Wed, 30 Dec 2026 11:17:44 +0700
+Subject: [PATCH] LineageParts: Match TrustInterfaceService default warning
+ mask
+
+Default TRUST_WARNINGS to TRUST_WARN_ROOT in TrustPreferences so SELinux and
+build-signature alert switches start unchecked and stay in sync with
+TrustInterfaceService.
+
+Change-Id: I9e93407b1a71fbd6e3b0f6bbb6e4989173587ab0
+---
+ src/org/lineageos/lineageparts/trust/TrustPreferences.java | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/src/org/lineageos/lineageparts/trust/TrustPreferences.java b/src/org/lineageos/lineageparts/trust/TrustPreferences.java
+index 697a8f9..50697e2 100644
+--- a/src/org/lineageos/lineageparts/trust/TrustPreferences.java
++++ b/src/org/lineageos/lineageparts/trust/TrustPreferences.java
+@@ -102,7 +102,7 @@ public class TrustPreferences extends SettingsPreferenceFragment {
+         setupEncryption(encryptLevel);
+ 
+         int currentFeatures = LineageSettings.Secure.getInt(getContext().getContentResolver(),
+-                LineageSettings.Secure.TRUST_WARNINGS, TrustInterface.TRUST_WARN_MAX_VALUE);
++                LineageSettings.Secure.TRUST_WARNINGS, TrustInterface.TRUST_WARN_ROOT);
+         mWarnSELinuxPref.setChecked((currentFeatures & TrustInterface.TRUST_WARN_SELINUX) != 0);
+         mWarnKeysPref.setChecked((currentFeatures & TrustInterface.TRUST_WARN_PUBLIC_KEY) != 0);
+ 
+@@ -242,7 +242,7 @@ public class TrustPreferences extends SettingsPreferenceFragment {
+ 
+     private boolean onWarningChanged(Boolean value, int feature) {
+         int original = LineageSettings.Secure.getInt(getContext().getContentResolver(),
+-                LineageSettings.Secure.TRUST_WARNINGS, TrustInterface.TRUST_WARN_MAX_VALUE);
++                LineageSettings.Secure.TRUST_WARNINGS, TrustInterface.TRUST_WARN_ROOT);
+         int newValue = value ? (original | feature) : (original & ~feature);
+         return LineageSettings.Secure.putInt(getContext().getContentResolver(),
+                 LineageSettings.Secure.TRUST_WARNINGS, newValue);

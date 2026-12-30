@@ -1,0 +1,50 @@
+From 348b12ae99b28bbc6ca9acf1159150f269ee22ef Mon Sep 17 00:00:00 2001
+From: karyl <karyl@localhost>
+Date: Fri, 25 Dec 2026 21:50:20 +0700
+Subject: [PATCH] graphics.mapper@2.0: reset Tegra NvNativeHandle Owner before
+ registerBuffer
+
+In passthrough allocator@2.0 mode, GrallocMapper::importBuffer() clones
+the native_handle_t in the same process and Gralloc0Allocator::allocate()
+immediately calls mDevice->free() on the original handle. Tegra's
+gralloc.tegra.so::NvGrRegisterBuffer() checks hnd->Owner (data[2]) ==
+getpid() and skips mmap/NvRmMemHandleFromId, leaving the clone aliasing
+the freed handle's unmapped page (+0x48 SIGSEGV). Clear Owner on freshly
+cloned handles so NvGrRegisterBuffer() creates an independent mmap and
+nvmap reference.
+
+Change-Id: I387fced125dfb42193ed69f96d98524053ed155e
+---
+ graphics/mapper/2.0/default/Gralloc0Mapper.cpp | 12 ++++++++++++
+ 1 file changed, 12 insertions(+)
+
+diff --git a/graphics/mapper/2.0/default/Gralloc0Mapper.cpp b/graphics/mapper/2.0/default/Gralloc0Mapper.cpp
+index 28f50161..6b8c38af 100644
+--- a/graphics/mapper/2.0/default/Gralloc0Mapper.cpp
++++ b/graphics/mapper/2.0/default/Gralloc0Mapper.cpp
+@@ -17,6 +17,8 @@
+ 
+ #include "Gralloc0Mapper.h"
+ 
++#include <unistd.h>
++
+ #include <log/log.h>
+ 
+ namespace android {
+@@ -35,6 +37,16 @@ Gralloc0Mapper::Gralloc0Mapper(const hw_module_t* module)
+ }
+ 
+ Error Gralloc0Mapper::registerBuffer(buffer_handle_t bufferHandle) {
++    // Tegra gralloc0 (gralloc.tegra.so) checks hnd->Owner (data[2]) == getpid()
++    // in NvGrRegisterBuffer() and skips mmap/NvRmMemHandleFromId, only bumping
++    // the cloned handle's RefCount. Because GrallocMapper::importBuffer() always
++    // passes a freshly native_handle_clone()'d handle (and Gralloc0Allocator
++    // frees the original handle right after hidl_cb in passthrough mode), reset
++    // Owner so NvGrRegisterBuffer() creates an independent mmap & nvmap ref.
++    if (bufferHandle && bufferHandle->numFds == 1 && bufferHandle->numInts >= 40 &&
++        bufferHandle->data[2] == static_cast<int>(getpid())) {
++        const_cast<native_handle_t*>(bufferHandle)->data[2] = 0;
++    }
+     int result = mModule->registerBuffer(mModule, bufferHandle);
+     return result ? Error::BAD_BUFFER : Error::NONE;
+ }

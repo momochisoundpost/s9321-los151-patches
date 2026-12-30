@@ -1,0 +1,68 @@
+From 6bd771644e4e7f02a7f9423de390f6da9a1e6846 Mon Sep 17 00:00:00 2001
+From: karyl <karyl@localhost>
+Date: Mon, 28 Dec 2026 16:16:15 +0700
+Subject: [PATCH] SystemUI: use flat ColorDrawable scrim on low-RAM and drop
+ qs_panel elevation overdraw
+
+Change-Id: I38c98ff723bd689faade6318f32ade04d0ab0f1c
+---
+ packages/SystemUI/res/layout/qs_panel.xml             |  2 +-
+ .../src/com/android/systemui/statusbar/ScrimView.java | 11 ++++++++++-
+ 2 files changed, 11 insertions(+), 2 deletions(-)
+
+diff --git a/packages/SystemUI/res/layout/qs_panel.xml b/packages/SystemUI/res/layout/qs_panel.xml
+index 5541f3de8e7..063a5baa06b 100644
+--- a/packages/SystemUI/res/layout/qs_panel.xml
++++ b/packages/SystemUI/res/layout/qs_panel.xml
+@@ -19,7 +19,7 @@
+     android:layout_width="match_parent"
+     android:layout_height="wrap_content"
+     android:background="@drawable/qs_background_primary"
+-    android:elevation="4dp"
++    android:elevation="0dp"
+     android:clipToPadding="false"
+     android:clipChildren="false">
+ 
+diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/ScrimView.java b/packages/SystemUI/src/com/android/systemui/statusbar/ScrimView.java
+index a53e348fd16..68352c87107 100644
+--- a/packages/SystemUI/src/com/android/systemui/statusbar/ScrimView.java
++++ b/packages/SystemUI/src/com/android/systemui/statusbar/ScrimView.java
+@@ -19,6 +19,7 @@ package com.android.systemui.statusbar;
+ import android.animation.Animator;
+ import android.animation.AnimatorListenerAdapter;
+ import android.animation.ValueAnimator;
++import android.app.ActivityManager;
+ import android.annotation.NonNull;
+ import android.content.Context;
+ import android.content.res.Configuration;
+@@ -29,6 +30,7 @@ import android.graphics.PorterDuff;
+ import android.graphics.PorterDuffColorFilter;
+ import android.graphics.PorterDuffXfermode;
+ import android.graphics.Rect;
++import android.graphics.drawable.ColorDrawable;
+ import android.graphics.drawable.Drawable;
+ import android.support.v4.graphics.ColorUtils;
+ import android.util.AttributeSet;
+@@ -88,7 +90,7 @@ public class ScrimView extends View implements ConfigurationController.Configura
+     public ScrimView(Context context, AttributeSet attrs, int defStyleAttr, int defStyleRes) {
+         super(context, attrs, defStyleAttr, defStyleRes);
+ 
+-        mDrawable = new GradientDrawable(context);
++        mDrawable = ActivityManager.isLowRamDeviceStatic() ? new ColorDrawable(Color.TRANSPARENT) : new GradientDrawable(context);
+         mDrawable.setCallback(this);
+         mColors = new ColorExtractor.GradientColors();
+         updateScreenSize();
+@@ -228,6 +230,13 @@ public class ScrimView extends View implements ConfigurationController.Configura
+             int secondaryTinted = ColorUtils.blendARGB(mColors.getSecondaryColor(), mTintColor,
+                     tintAmount);
+             drawable.setColors(mainTinted, secondaryTinted, animated);
++        } else if (mDrawable instanceof ColorDrawable) {
++            float tintAmount = Color.alpha(mTintColor) / 255f;
++            int mainTinted = ColorUtils.blendARGB(mColors.getMainColor(), mTintColor,
++                    tintAmount);
++            ((ColorDrawable) mDrawable).setColor(mainTinted);
++            mDrawable.setAlpha((int) (255 * mViewAlpha));
++            mDrawable.invalidateSelf();
+         } else {
+             if (mColorFilter == null) {
+                 mColorFilter = new PorterDuffColorFilter(mTintColor, PorterDuff.Mode.SRC_OVER);

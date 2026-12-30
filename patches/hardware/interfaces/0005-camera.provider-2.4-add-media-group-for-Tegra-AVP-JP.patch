@@ -1,0 +1,24 @@
+From 88cd45815e05ae719f663d74c407e99da26225d0 Mon Sep 17 00:00:00 2001
+From: karyl <karyl@localhost>
+Date: Fri, 25 Dec 2026 22:51:40 +0700
+Subject: [PATCH] camera.provider@2.4: add media group for Tegra AVP JPEG
+ encoder
+
+Change-Id: I925c716eb28d1e47e2f9a86a6d892bcae40d10c3
+---
+ .../2.4/default/android.hardware.camera.provider@2.4-service.rc | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/camera/provider/2.4/default/android.hardware.camera.provider@2.4-service.rc b/camera/provider/2.4/default/android.hardware.camera.provider@2.4-service.rc
+index 7bb0547f..7754b196 100644
+--- a/camera/provider/2.4/default/android.hardware.camera.provider@2.4-service.rc
++++ b/camera/provider/2.4/default/android.hardware.camera.provider@2.4-service.rc
+@@ -1,7 +1,7 @@
+ service camera-provider-2-4 /vendor/bin/hw/android.hardware.camera.provider@2.4-service
+     class hal
+     user cameraserver
+-    group audio camera input drmrpc wakelock
++    group audio camera input drmrpc wakelock media
+     ioprio rt 4
+     capabilities SYS_NICE
+     writepid /dev/cpuset/camera-daemon/tasks /dev/stune/top-app/tasks

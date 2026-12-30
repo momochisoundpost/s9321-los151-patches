@@ -1,0 +1,172 @@
+From 0a94918b795834dcedd3c4ec907c6663d421bb14 Mon Sep 17 00:00:00 2001
+From: karyl <karyl@localhost>
+Date: Wed, 30 Dec 2026 11:04:30 +0700
+Subject: [PATCH] inputflinger: Add pilferMonitorPointers to cancel and swallow
+ app touch
+
+Change-Id: I00b87ef74d43aefbc0b5faf8353d459c85873e1e
+---
+ services/inputflinger/InputDispatcher.cpp | 70 ++++++++++++++++++++++-
+ services/inputflinger/InputDispatcher.h   | 11 ++++
+ 2 files changed, 80 insertions(+), 1 deletion(-)
+
+diff --git a/services/inputflinger/InputDispatcher.cpp b/services/inputflinger/InputDispatcher.cpp
+index dadce23d9..2a9a46da8 100644
+--- a/services/inputflinger/InputDispatcher.cpp
++++ b/services/inputflinger/InputDispatcher.cpp
+@@ -839,6 +839,33 @@ bool InputDispatcher::dispatchMotionLocked(
+ 
+     bool isPointerEvent = entry->source & AINPUT_SOURCE_CLASS_POINTER;
+ 
++    if (isPointerEvent) {
++        int32_t maskedAction = entry->action & AMOTION_EVENT_ACTION_MASK;
++        bool isHoverAction = (maskedAction == AMOTION_EVENT_ACTION_HOVER_MOVE
++                || maskedAction == AMOTION_EVENT_ACTION_HOVER_ENTER
++                || maskedAction == AMOTION_EVENT_ACTION_HOVER_EXIT);
++        ssize_t stateIndex = mTouchStatesByDisplay.indexOfKey(entry->displayId);
++        if (stateIndex >= 0) {
++            TouchState& touchState = mTouchStatesByDisplay.editValueAt(stateIndex);
++            if (touchState.pilfered
++                    && touchState.deviceId == entry->deviceId
++                    && touchState.source == entry->source
++                    && maskedAction != AMOTION_EVENT_ACTION_DOWN
++                    && maskedAction != AMOTION_EVENT_ACTION_SCROLL
++                    && !isHoverAction) {
++                setInjectionResultLocked(entry, INPUT_EVENT_INJECTION_SUCCEEDED);
++                if (maskedAction == AMOTION_EVENT_ACTION_UP
++                        || maskedAction == AMOTION_EVENT_ACTION_CANCEL) {
++                    mTouchStatesByDisplay.removeItemsAt(stateIndex);
++                }
++                Vector<InputTarget> monitorTargets;
++                addMonitoringTargetsLocked(monitorTargets);
++                dispatchEventLocked(currentTime, entry, monitorTargets);
++                return true;
++            }
++        }
++    }
++
+     // Identify targets.
+     Vector<InputTarget> inputTargets;
+ 
+@@ -1184,6 +1211,7 @@ int32_t InputDispatcher::findTouchedWindowTargetsLocked(nsecs_t currentTime,
+         mTempTouchState.deviceId = entry->deviceId;
+         mTempTouchState.source = entry->source;
+         mTempTouchState.displayId = displayId;
++        mTempTouchState.downTime = entry->downTime;
+         isSplit = false;
+     } else if (switchedDevice && maskedAction == AMOTION_EVENT_ACTION_MOVE) {
+ #if DEBUG_FOCUS
+@@ -3036,6 +3064,42 @@ void InputDispatcher::setInputFilterEnabled(bool enabled) {
+     mLooper->wake();
+ }
+ 
++void InputDispatcher::pilferMonitorPointers(int64_t downTimeMs) {
++    bool woke = false;
++    { // acquire lock
++        AutoMutex _l(mLock);
++
++        ssize_t stateIndex = mTouchStatesByDisplay.indexOfKey(ADISPLAY_ID_DEFAULT);
++        if (stateIndex < 0) {
++            return;
++        }
++        TouchState& touchState = mTouchStatesByDisplay.editValueAt(stateIndex);
++        if (!touchState.down || touchState.pilfered) {
++            return;
++        }
++        if (downTimeMs > 0 && (touchState.downTime / 1000000LL) != downTimeMs) {
++            return;
++        }
++
++        touchState.pilfered = true;
++        touchState.windows.clear();
++
++        CancelationOptions options(CancelationOptions::CANCEL_POINTER_EVENTS,
++                "pilfered by monitor");
++        for (size_t i = 0; i < mConnectionsByFd.size(); i++) {
++            const sp<Connection>& connection = mConnectionsByFd.valueAt(i);
++            if (!connection->monitor) {
++                synthesizeCancelationEventsForConnectionLocked(connection, options);
++            }
++        }
++        woke = true;
++    } // release lock
++
++    if (woke) {
++        mLooper->wake();
++    }
++}
++
+ bool InputDispatcher::transferTouchFocus(const sp<InputChannel>& fromChannel,
+         const sp<InputChannel>& toChannel) {
+ #if DEBUG_FOCUS
+@@ -4450,7 +4514,7 @@ InputDispatcher::CommandEntry::~CommandEntry() {
+ // --- InputDispatcher::TouchState ---
+ 
+ InputDispatcher::TouchState::TouchState() :
+-    down(false), split(false), deviceId(-1), source(0), displayId(-1) {
++    down(false), split(false), pilfered(false), deviceId(-1), source(0), displayId(-1), downTime(0) {
+ }
+ 
+ InputDispatcher::TouchState::~TouchState() {
+@@ -4459,18 +4523,22 @@ InputDispatcher::TouchState::~TouchState() {
+ void InputDispatcher::TouchState::reset() {
+     down = false;
+     split = false;
++    pilfered = false;
+     deviceId = -1;
+     source = 0;
+     displayId = -1;
++    downTime = 0;
+     windows.clear();
+ }
+ 
+ void InputDispatcher::TouchState::copyFrom(const TouchState& other) {
+     down = other.down;
+     split = other.split;
++    pilfered = other.pilfered;
+     deviceId = other.deviceId;
+     source = other.source;
+     displayId = other.displayId;
++    downTime = other.downTime;
+     windows = other.windows;
+ }
+ 
+diff --git a/services/inputflinger/InputDispatcher.h b/services/inputflinger/InputDispatcher.h
+index 109e60b6e..04e078bba 100644
+--- a/services/inputflinger/InputDispatcher.h
++++ b/services/inputflinger/InputDispatcher.h
+@@ -347,6 +347,14 @@ public:
+     virtual status_t registerInputChannel(const sp<InputChannel>& inputChannel,
+             const sp<InputWindowHandle>& inputWindowHandle, bool monitor) = 0;
+     virtual status_t unregisterInputChannel(const sp<InputChannel>& inputChannel) = 0;
++
++    /* Cancels active touch pointers for all non-monitor windows on the default display
++     * and swallows remaining events of the current gesture (matching downTimeMs) until
++     * ACTION_UP or ACTION_CANCEL, while continuing to deliver events to monitors.
++     *
++     * This method may be called on any thread (usually by the input manager).
++     */
++    virtual void pilferMonitorPointers(int64_t downTimeMs) = 0;
+ };
+ 
+ /* Dispatches events to input targets.  Some functions of the input dispatcher, such as
+@@ -399,6 +407,7 @@ public:
+     virtual status_t registerInputChannel(const sp<InputChannel>& inputChannel,
+             const sp<InputWindowHandle>& inputWindowHandle, bool monitor);
+     virtual status_t unregisterInputChannel(const sp<InputChannel>& inputChannel);
++    virtual void pilferMonitorPointers(int64_t downTimeMs);
+ 
+ private:
+     template <typename T>
+@@ -970,9 +979,11 @@ private:
+     struct TouchState {
+         bool down;
+         bool split;
++        bool pilfered;
+         int32_t deviceId; // id of the device that is currently down, others are rejected
+         uint32_t source;  // source of the device that is current down, others are rejected
+         int32_t displayId; // id to the display that currently has a touch, others are rejected
++        nsecs_t downTime;
+         Vector<TouchedWindow> windows;
+ 
+         TouchState();

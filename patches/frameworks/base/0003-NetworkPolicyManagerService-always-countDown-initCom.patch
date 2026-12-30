@@ -1,0 +1,27 @@
+From b7998f933298a8168047dae4f57f1002f8361def Mon Sep 17 00:00:00 2001
+From: karyl <karyl@localhost>
+Date: Mon, 28 Dec 2026 14:35:40 +0700
+Subject: [PATCH] NetworkPolicyManagerService: always countDown
+ initCompleteSignal in finally
+
+Change-Id: I2487614949c0231713c852b4c339c7cafbbaa7ed
+---
+ .../com/android/server/net/NetworkPolicyManagerService.java   | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/services/core/java/com/android/server/net/NetworkPolicyManagerService.java b/services/core/java/com/android/server/net/NetworkPolicyManagerService.java
+index 5cbbc79ec1f..5d3f64b70cd 100644
+--- a/services/core/java/com/android/server/net/NetworkPolicyManagerService.java
++++ b/services/core/java/com/android/server/net/NetworkPolicyManagerService.java
+@@ -796,9 +796,9 @@ public class NetworkPolicyManagerService extends INetworkPolicyManager.Stub {
+                     new NetworkRequest.Builder().build(), mNetworkCallback);
+ 
+             mUsageStats.addAppIdleStateChangeListener(new AppIdleStateChangeListener());
+-            // tell systemReady() that the service has been initialized
+-            initCompleteSignal.countDown();
+         } finally {
++            // Always signal systemReady() even if initService() returned early or threw
++            initCompleteSignal.countDown();
+             // Restore the default priority after init is done
+             Process.setThreadPriority(oldPriority);
+             Trace.traceEnd(Trace.TRACE_TAG_NETWORK);

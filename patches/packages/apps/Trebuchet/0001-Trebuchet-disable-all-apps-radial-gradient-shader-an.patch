@@ -1,0 +1,51 @@
+From fdb146c79d5d95e8c15a94fd4fcabc3a3e9358f3 Mon Sep 17 00:00:00 2001
+From: karyl <karyl@localhost>
+Date: Mon, 28 Dec 2026 16:16:15 +0700
+Subject: [PATCH] Trebuchet: disable all-apps radial gradient shader and use
+ opaque drawer background
+
+Change-Id: I2ffc1fa81cfe8c5f89476f789d874b45ea21f445
+---
+ res/values/styles.xml                           | 8 ++++----
+ src/com/android/launcher3/config/BaseFlags.java | 2 +-
+ 2 files changed, 5 insertions(+), 5 deletions(-)
+
+diff --git a/res/values/styles.xml b/res/values/styles.xml
+index 8129e81..fac7b0e 100644
+--- a/res/values/styles.xml
++++ b/res/values/styles.xml
+@@ -29,8 +29,8 @@
+     </style>
+ 
+     <style name="BaseLauncherThemeWithCustomAttrs" parent="@style/BaseLauncherTheme">
+-        <item name="allAppsScrimColor">#CCFFFFFF</item>
+-        <item name="allAppsNavBarScrimColor">#66FFFFFF</item>
++        <item name="allAppsScrimColor">#FFFFFFFF</item>
++        <item name="allAppsNavBarScrimColor">#FFFFFFFF</item>
+         <item name="popupColorPrimary">#FFF</item>
+         <item name="popupColorSecondary">#F5F5F5</item> <!-- Gray 100 -->
+         <item name="popupColorTertiary">#E0E0E0</item> <!-- Gray 300 -->
+@@ -62,8 +62,8 @@
+         <item name="android:textColorHint">#A0FFFFFF</item>
+         <item name="android:colorControlHighlight">#A0FFFFFF</item>
+         <item name="android:colorPrimary">#FF333333</item>
+-        <item name="allAppsScrimColor">#7A212121</item>
+-        <item name="allAppsNavBarScrimColor">#80000000</item>
++        <item name="allAppsScrimColor">#FF212121</item>
++        <item name="allAppsNavBarScrimColor">#FF212121</item>
+         <item name="popupColorPrimary">?android:attr/colorPrimary</item>
+         <item name="popupColorSecondary">#424242</item> <!-- Gray 800 -->
+         <item name="popupColorTertiary">#757575</item> <!-- Gray 600 -->
+diff --git a/src/com/android/launcher3/config/BaseFlags.java b/src/com/android/launcher3/config/BaseFlags.java
+index 36a2f3a..559b441 100644
+--- a/src/com/android/launcher3/config/BaseFlags.java
++++ b/src/com/android/launcher3/config/BaseFlags.java
+@@ -42,7 +42,7 @@ abstract class BaseFlags {
+     // When enabled the promise icon is visible in all apps while installation an app.
+     public static final boolean LAUNCHER3_PROMISE_APPS_IN_ALL_APPS = true;
+     // When enabled uses the AllAppsRadialGradientAndScrimDrawable for all apps
+-    public static final boolean LAUNCHER3_GRADIENT_ALL_APPS = true;
++    public static final boolean LAUNCHER3_GRADIENT_ALL_APPS = false;
+     // When enabled allows use of physics based motions in the Launcher.
+     public static final boolean LAUNCHER3_PHYSICS = true;
+     // When enabled allows use of spring motions on the icons.

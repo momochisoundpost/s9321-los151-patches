@@ -1,0 +1,55 @@
+From b55a1fb3f241ab8c2777d2602c1d6481a91fabb9 Mon Sep 17 00:00:00 2001
+From: karyl <karyl@localhost>
+Date: Tue, 29 Dec 2026 21:39:21 +0700
+Subject: [PATCH] SystemUI: cap static status bar icons at 4 and set
+ NetworkTraffic minWidth
+
+Change-Id: Iac8997aa3601072fadc567652e4cc1f76e220fbb
+---
+ packages/SystemUI/res/layout/status_bar.xml                   | 3 ++-
+ .../systemui/statusbar/phone/NotificationIconContainer.java   | 4 +++-
+ 2 files changed, 5 insertions(+), 2 deletions(-)
+
+diff --git a/packages/SystemUI/res/layout/status_bar.xml b/packages/SystemUI/res/layout/status_bar.xml
+index 9a8a7d72f29..565df027363 100644
+--- a/packages/SystemUI/res/layout/status_bar.xml
++++ b/packages/SystemUI/res/layout/status_bar.xml
+@@ -85,7 +85,7 @@
+ 
+             <com.android.systemui.statusbar.LineageStatusBarItemHolder
+                 android:id="@+id/network_traffic_holder"
+-                android:layout_width="match_parent"
++                android:layout_width="wrap_content"
+                 android:layout_height="match_parent"
+                 >
+ 
+@@ -93,6 +93,7 @@
+                     android:id="@+id/network_traffic"
+                     android:layout_width="wrap_content"
+                     android:layout_height="match_parent"
++                    android:minWidth="52dp"
+                     android:maxLines="2"
+                     android:gravity="end|center_vertical"/>
+ 
+diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/phone/NotificationIconContainer.java b/packages/SystemUI/src/com/android/systemui/statusbar/phone/NotificationIconContainer.java
+index 0f246c621eb..a5d04076bbc 100644
+--- a/packages/SystemUI/src/com/android/systemui/statusbar/phone/NotificationIconContainer.java
++++ b/packages/SystemUI/src/com/android/systemui/statusbar/phone/NotificationIconContainer.java
+@@ -102,6 +102,7 @@ public class NotificationIconContainer extends AlphaOptimizedFrameLayout {
+     }.setDuration(200).setDelay(50);
+ 
+     public static final int MAX_VISIBLE_ICONS_WHEN_DARK = 5;
++    private static final int MAX_STATIC_ICONS = 4;
+ 
+     private boolean mShowAllIcons = true;
+     private final HashMap<View, IconState> mIconStates = new HashMap<>();
+@@ -292,7 +293,8 @@ public class NotificationIconContainer extends AlphaOptimizedFrameLayout {
+         float translationX = getActualPaddingStart();
+         int firstOverflowIndex = -1;
+         int childCount = getChildCount();
+-        int maxVisibleIcons = mDark ? MAX_VISIBLE_ICONS_WHEN_DARK : childCount;
++        int maxVisibleIcons = mDark ? MAX_VISIBLE_ICONS_WHEN_DARK
++                : (mShowAllIcons ? MAX_STATIC_ICONS : childCount);
+         float layoutEnd = getLayoutEnd();
+         float overflowStart = layoutEnd - mIconSize * (2 + OVERFLOW_EARLY_AMOUNT);
+         boolean hasAmbient = mSpeedBumpIndex != -1 && mSpeedBumpIndex < getChildCount();

@@ -1,0 +1,112 @@
+From 5e8ace3b164ad98d98b24071652111682e9121fd Mon Sep 17 00:00:00 2001
+From: karyl <karyl@localhost>
+Date: Fri, 25 Dec 2026 20:14:25 +0700
+Subject: [PATCH] AlarmManagerService: fall back to /dev/alarm when kernel
+ lacks alarm timerfds
+
+Change-Id: Ifddf4e73ce0e507107bfc47a84a7e37129fde080
+---
+ ...com_android_server_AlarmManagerService.cpp | 40 ++++++++++++++++++-
+ 1 file changed, 38 insertions(+), 2 deletions(-)
+
+diff --git a/services/core/jni/com_android_server_AlarmManagerService.cpp b/services/core/jni/com_android_server_AlarmManagerService.cpp
+index bcb0b4fcbe0..706993c1bcc 100644
+--- a/services/core/jni/com_android_server_AlarmManagerService.cpp
++++ b/services/core/jni/com_android_server_AlarmManagerService.cpp
+@@ -46,6 +46,12 @@ namespace android {
+ 
+ static constexpr int ANDROID_ALARM_TIME_CHANGE_MASK = 1 << 16;
+ 
++#ifndef ANDROID_ALARM_WAIT
++#define ANDROID_ALARM_WAIT               _IO('a', 1)
++#define ANDROID_ALARM_SET(type)          _IOW('a', 2 | ((type) << 4), struct timespec)
++#define ANDROID_ALARM_SET_RTC            _IOW('a', 5, struct timespec)
++#endif
++
+ /**
+  * The AlarmManager alarm constants:
+  *
+@@ -75,7 +81,9 @@ class AlarmImpl
+ {
+ public:
+     AlarmImpl(const TimerFds &fds, int epollfd, int rtc_id) :
+-        fds{fds}, epollfd{epollfd}, rtc_id{rtc_id} { }
++        fds{fds}, epollfd{epollfd}, rtc_id{rtc_id}, alarm_fd{-1} { }
++    explicit AlarmImpl(int alarm_fd) :
++        fds{}, epollfd{-1}, rtc_id{-1}, alarm_fd{alarm_fd} { }
+     ~AlarmImpl();
+ 
+     int set(int type, struct timespec *ts);
+@@ -86,10 +94,15 @@ private:
+     const TimerFds fds;
+     const int epollfd;
+     const int rtc_id;
++    const int alarm_fd;
+ };
+ 
+ AlarmImpl::~AlarmImpl()
+ {
++    if (alarm_fd >= 0) {
++        close(alarm_fd);
++        return;
++    }
+     for (auto fd : fds) {
+         epoll_ctl(epollfd, EPOLL_CTL_DEL, fd, nullptr);
+         close(fd);
+@@ -100,6 +113,9 @@ AlarmImpl::~AlarmImpl()
+ 
+ int AlarmImpl::set(int type, struct timespec *ts)
+ {
++    if (alarm_fd >= 0) {
++        return ioctl(alarm_fd, ANDROID_ALARM_SET(type), ts);
++    }
+     if (static_cast<size_t>(type) > ANDROID_ALARM_TYPE_COUNT) {
+         errno = EINVAL;
+         return -1;
+@@ -120,6 +136,15 @@ int AlarmImpl::set(int type, struct timespec *ts)
+ 
+ int AlarmImpl::setTime(struct timeval *tv)
+ {
++    if (alarm_fd >= 0) {
++        struct timespec ts;
++        ts.tv_sec = tv->tv_sec;
++        ts.tv_nsec = tv->tv_usec * 1000;
++        int res = ioctl(alarm_fd, ANDROID_ALARM_SET_RTC, &ts);
++        if (res < 0)
++            ALOGV("ANDROID_ALARM_SET_RTC ioctl failed: %s\n", strerror(errno));
++        return res;
++    }
+     struct rtc_time rtc;
+     struct tm tm, *gmtime_res;
+     int fd;
+@@ -171,6 +196,9 @@ done:
+ 
+ int AlarmImpl::waitForAlarm()
+ {
++    if (alarm_fd >= 0) {
++        return ioctl(alarm_fd, ANDROID_ALARM_WAIT);
++    }
+     epoll_event events[N_ANDROID_TIMERFDS];
+ 
+     int nevents = epoll_wait(epollfd, events, N_ANDROID_TIMERFDS, -1);
+@@ -339,11 +367,19 @@ static jlong android_server_AlarmManagerService_init(JNIEnv*, jobject)
+     for (size_t i = 0; i < fds.size(); i++) {
+         fds[i] = timerfd_create(android_alarm_to_clockid[i], 0);
+         if (fds[i] < 0) {
+-            log_timerfd_create_error(android_alarm_to_clockid[i]);
++            int saved_errno = errno;
+             close(epollfd);
+             for (size_t j = 0; j < i; j++) {
+                 close(fds[j]);
+             }
++            int alarm_fd = open("/dev/alarm", O_RDWR);
++            if (alarm_fd >= 0) {
++                ALOGI("Using legacy /dev/alarm driver (timerfd_create(%u) failed: %s)",
++                      android_alarm_to_clockid[i], strerror(saved_errno));
++                return reinterpret_cast<jlong>(new AlarmImpl(alarm_fd));
++            }
++            errno = saved_errno;
++            log_timerfd_create_error(android_alarm_to_clockid[i]);
+             return 0;
+         }
+     }

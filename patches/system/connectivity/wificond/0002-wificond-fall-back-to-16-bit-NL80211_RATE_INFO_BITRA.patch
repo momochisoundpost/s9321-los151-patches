@@ -1,0 +1,31 @@
+From f87877c1aedc3c5f7ed615dfc5cf03297c827cc5 Mon Sep 17 00:00:00 2001
+From: karyl <karyl@localhost>
+Date: Mon, 28 Dec 2026 14:09:03 +0700
+Subject: [PATCH] wificond: fall back to 16-bit NL80211_RATE_INFO_BITRATE for
+ Linux 3.4
+
+Change-Id: I65cd23146a4631c4a224dd000c58b7cda7127cee
+---
+ net/netlink_utils.cpp | 9 +++++++--
+ 1 file changed, 7 insertions(+), 2 deletions(-)
+
+diff --git a/net/netlink_utils.cpp b/net/netlink_utils.cpp
+index ea0b8e4..c3f523a 100644
+--- a/net/netlink_utils.cpp
++++ b/net/netlink_utils.cpp
+@@ -404,8 +404,13 @@ bool NetlinkUtils::GetStationInfo(uint32_t interface_index,
+   uint32_t tx_bitrate;
+   if (!tx_bitrate_attr.GetAttributeValue(NL80211_RATE_INFO_BITRATE32,
+                                          &tx_bitrate)) {
+-    LOG(ERROR) << "Failed to get NL80211_RATE_INFO_BITRATE32";
+-    return false;
++    uint16_t tx_bitrate16;
++    if (!tx_bitrate_attr.GetAttributeValue(NL80211_RATE_INFO_BITRATE,
++                                           &tx_bitrate16)) {
++      LOG(ERROR) << "Failed to get NL80211_RATE_INFO_BITRATE32 or BITRATE";
++      return false;
++    }
++    tx_bitrate = tx_bitrate16;
+   }
+ 
+   *out_station_info = StationInfo(tx_good, tx_bad, tx_bitrate, current_rssi);

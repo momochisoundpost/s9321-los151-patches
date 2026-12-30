@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  LineageOS 15.1 (Android 8.1.0 Oreo) local manifest
+  for Wiko Highway 4G (s9321, NVIDIA Tegra 4i / T148 / ceres).
+
+  All 4 momochisoundpost repositories track the dedicated `lineage-15.1`
+  branch (leaving `main` untouched as the CM-13.0 / Android 6.0.1 baseline).
+-->
+<manifest>
+  <!-- Wiko Highway 4G (s9321) Linux 3.4.65-twistlickdip kernel -->
+  <project name="momochisoundpost/android_kernel_wiko_s9321"
+           path="kernel/wiko/s9321"
+           remote="github"
+           revision="lineage-15.1" />
+
+  <!-- Wiko Highway 4G (s9321) device tree, HIDL configs & LD_SHIM_LIBS shims -->
+  <project name="momochisoundpost/android_device_wiko_s9321"
+           path="device/wiko/s9321"
+           remote="github"
+           revision="lineage-15.1" />
+
+  <!-- Wiko Highway 4G (s9321) proprietary vendor blobs (DO NOT patchelf!) -->
+  <project name="momochisoundpost/proprietary_vendor_wiko_s9321"
+           path="vendor/wiko/s9321"
+           remote="github"
+           revision="lineage-15.1" />
+
+  <!-- NVIDIA Tegra 4i Power HAL (Oreo power@1.0 + PowerPlan + DT2W) -->
+  <project name="momochisoundpost/android_hardware_nvidia_power"
+           path="hardware/nvidia/power"
+           remote="github"
+           revision="lineage-15.1" />
+</manifest>

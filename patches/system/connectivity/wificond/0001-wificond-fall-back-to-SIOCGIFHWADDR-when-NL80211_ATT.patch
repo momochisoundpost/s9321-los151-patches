@@ -1,0 +1,50 @@
+From 364344b285e2e00c60bd326c910d15da923897b2 Mon Sep 17 00:00:00 2001
+From: karyl <karyl@localhost>
+Date: Fri, 25 Dec 2026 22:20:30 +0700
+Subject: [PATCH] wificond: fall back to SIOCGIFHWADDR when NL80211_ATTR_MAC is
+ absent (Linux 3.4)
+
+Change-Id: I383682950016d5620d2d831719d63cfe0b45510d
+---
+ net/netlink_utils.cpp | 21 +++++++++++++++++++--
+ 1 file changed, 19 insertions(+), 2 deletions(-)
+
+diff --git a/net/netlink_utils.cpp b/net/netlink_utils.cpp
+index 18246f7..ea0b8e4 100644
+--- a/net/netlink_utils.cpp
++++ b/net/netlink_utils.cpp
+@@ -20,6 +20,11 @@
+ #include <vector>
+ 
+ #include <linux/netlink.h>
++#include <net/if.h>
++#include <sys/ioctl.h>
++#include <sys/socket.h>
++#include <string.h>
++#include <unistd.h>
+ #include <linux/nl80211.h>
+ 
+ #include <android-base/logging.h>
+@@ -151,8 +156,20 @@ bool NetlinkUtils::GetInterfaces(uint32_t wiphy_index,
+ 
+     vector<uint8_t> if_mac_addr;
+     if (!packet->GetAttributeValue(NL80211_ATTR_MAC, &if_mac_addr)) {
+-      LOG(WARNING) << "Failed to get interface mac address";
+-      continue;
++      int fd = socket(AF_INET, SOCK_DGRAM | SOCK_CLOEXEC, 0);
++      struct ifreq ifr;
++      memset(&ifr, 0, sizeof(ifr));
++      strlcpy(ifr.ifr_name, if_name.c_str(), sizeof(ifr.ifr_name));
++      if (fd >= 0 && ioctl(fd, SIOCGIFHWADDR, &ifr) == 0) {
++        if_mac_addr.assign(
++            reinterpret_cast<const uint8_t*>(ifr.ifr_hwaddr.sa_data),
++            reinterpret_cast<const uint8_t*>(ifr.ifr_hwaddr.sa_data) + 6);
++        close(fd);
++      } else {
++        if (fd >= 0) close(fd);
++        LOG(WARNING) << "Failed to get interface mac address";
++        continue;
++      }
+     }
+ 
+     interface_info->emplace_back(if_index, if_name, if_mac_addr);

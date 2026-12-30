@@ -1,0 +1,26 @@
+From bb50211c8f3245eaa768b998285361ab8eaae7f9 Mon Sep 17 00:00:00 2001
+From: karyl <karyl@localhost>
+Date: Mon, 28 Dec 2026 14:09:03 +0700
+Subject: [PATCH] Dialer: guard null deviceId in *#06# IMEI dialog
+
+Change-Id: If6d42e12954854c1f128835e2e6964df4f309409
+---
+ java/com/android/dialer/app/SpecialCharSequenceMgr.java | 5 ++++-
+ 1 file changed, 4 insertions(+), 1 deletion(-)
+
+diff --git a/java/com/android/dialer/app/SpecialCharSequenceMgr.java b/java/com/android/dialer/app/SpecialCharSequenceMgr.java
+index 20222d68c..929c8abf0 100644
+--- a/java/com/android/dialer/app/SpecialCharSequenceMgr.java
++++ b/java/com/android/dialer/app/SpecialCharSequenceMgr.java
+@@ -306,7 +306,10 @@ public class SpecialCharSequenceMgr {
+           }
+         }
+       } else {
+-        deviceIds.add(telephonyManager.getDeviceId());
++        String deviceId = telephonyManager.getDeviceId();
++        if (!TextUtils.isEmpty(deviceId)) {
++          deviceIds.add(deviceId);
++        }
+       }
+ 
+       new AlertDialog.Builder(context)

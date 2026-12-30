@@ -1,0 +1,175 @@
+From 4b9f5371369b25aae0e9a24269f2444a1379b55f Mon Sep 17 00:00:00 2001
+From: karyl <karyl@localhost>
+Date: Wed, 30 Dec 2026 11:04:30 +0700
+Subject: [PATCH] services: Restrict 3-finger swipe-down screenshot to bottom
+ 2/3 and cancel app touch
+
+Change-Id: I3c01a4b0e5f8163c72b064cacd2518cc3b842486
+---
+ .../server/input/InputManagerService.java     |  9 ++++++
+ .../server/policy/PhoneWindowManager.java     |  9 ++++++
+ .../policy/SwipeToScreenshotListener.java     | 31 ++++++++++++-------
+ ...droid_server_input_InputManagerService.cpp | 10 ++++++
+ 4 files changed, 48 insertions(+), 11 deletions(-)
+
+diff --git a/services/core/java/com/android/server/input/InputManagerService.java b/services/core/java/com/android/server/input/InputManagerService.java
+index d7b9fe13e31..714a5b44b56 100644
+--- a/services/core/java/com/android/server/input/InputManagerService.java
++++ b/services/core/java/com/android/server/input/InputManagerService.java
+@@ -215,6 +215,7 @@ public class InputManagerService extends IInputManager.Stub
+             InputWindowHandle inputWindowHandle, boolean monitor);
+     private static native void nativeUnregisterInputChannel(long ptr, InputChannel inputChannel);
+     private static native void nativeSetInputFilterEnabled(long ptr, boolean enable);
++    private static native void nativePilferMonitorPointers(long ptr, long downTimeMs);
+     private static native int nativeInjectInputEvent(long ptr, InputEvent event, int displayId,
+             int injectorPid, int injectorUid, int syncMode, int timeoutMillis,
+             int policyFlags);
+@@ -601,6 +602,14 @@ public class InputManagerService extends IInputManager.Stub
+         }
+     }
+ 
++    /**
++     * Cancels active touch delivery to non-monitor windows for the current gesture
++     * matching {@code downTimeMs} and swallows remaining events until all pointers lift.
++     */
++    public void pilferMonitorPointers(long downTimeMs) {
++        nativePilferMonitorPointers(mPtr, downTimeMs);
++    }
++
+     @Override // Binder call
+     public boolean injectInputEvent(InputEvent event, int mode) {
+         return injectInputEventInternal(event, Display.DEFAULT_DISPLAY, mode);
+diff --git a/services/core/java/com/android/server/policy/PhoneWindowManager.java b/services/core/java/com/android/server/policy/PhoneWindowManager.java
+index 9fa5c2231c9..ecbef5b5d06 100644
+--- a/services/core/java/com/android/server/policy/PhoneWindowManager.java
++++ b/services/core/java/com/android/server/policy/PhoneWindowManager.java
+@@ -254,6 +254,7 @@ import com.android.internal.widget.PointerLocationView;
+ import com.android.server.GestureLauncherService;
+ import com.android.server.LocalServices;
+ import com.android.server.SystemServiceManager;
++import com.android.server.input.InputManagerService;
+ import com.android.server.policy.keyguard.KeyguardServiceDelegate;
+ import com.android.server.policy.keyguard.KeyguardServiceDelegate.DrawnListener;
+ import com.android.server.policy.keyguard.KeyguardStateMonitor.StateCallback;
+@@ -2391,6 +2392,14 @@ public class PhoneWindowManager implements WindowManagerPolicy {
+ 
+         mSwipeToScreenshot = new SwipeToScreenshotListener(context,
+                 new SwipeToScreenshotListener.Callbacks() {
++                    @Override
++                    public void onThreeFingerDetectStart(long downTimeMs) {
++                        final IBinder b = ServiceManager.getService(Context.INPUT_SERVICE);
++                        if (b instanceof InputManagerService) {
++                            ((InputManagerService) b).pilferMonitorPointers(downTimeMs);
++                        }
++                    }
++
+                     @Override
+                     public void onSwipeThreeFinger() {
+                         mHandler.removeCallbacks(mScreenshotRunnable);
+diff --git a/services/core/java/com/android/server/policy/SwipeToScreenshotListener.java b/services/core/java/com/android/server/policy/SwipeToScreenshotListener.java
+index e39cf52cb95..a4029198644 100644
+--- a/services/core/java/com/android/server/policy/SwipeToScreenshotListener.java
++++ b/services/core/java/com/android/server/policy/SwipeToScreenshotListener.java
+@@ -23,7 +23,10 @@ import android.view.MotionEvent;
+ import android.view.WindowManagerPolicy.PointerEventListener;
+ 
+ /**
+- * Lightweight three-finger horizontal (sideways) swipe listener for fullscreen screenshots.
++ * Lightweight Xiaomi/MIUI-style three-finger downward swipe listener for fullscreen screenshots.
++ * Active only when all three fingers start in the bottom 2/3 (y >= H / 3), leaving the top 1/3
++ * completely untouched for notification shade / top navigation. Once 3 fingers land in the
++ * bottom 2/3, touch delivery to underlying app windows is cancelled and swallowed until lift.
+  */
+ public class SwipeToScreenshotListener implements PointerEventListener {
+     private static final int THREE_GESTURE_STATE_NONE = 0;
+@@ -79,8 +82,7 @@ public class SwipeToScreenshotListener implements PointerEventListener {
+                         mThreeGestureState = THREE_GESTURE_STATE_DETECTED_FALSE;
+                         break;
+                     }
+-                    boolean allLeft = true;
+-                    boolean allRight = true;
++                    boolean allDown = true;
+                     for (int i = 0; i < 3; i++) {
+                         final int index = event.findPointerIndex(mPointerIds[i]);
+                         if (index < 0) {
+@@ -91,18 +93,16 @@ public class SwipeToScreenshotListener implements PointerEventListener {
+                         final float dy = event.getY(index) - mInitMotionY[i];
+                         final float absDx = Math.abs(dx);
+                         final float absDy = Math.abs(dy);
+-                        if (absDy >= mThreeGestureThreshold && absDy >= absDx) {
++                        if ((absDx >= mThreeGestureThreshold && absDx >= absDy)
++                                || dy <= -mThreeGestureThreshold) {
+                             mThreeGestureState = THREE_GESTURE_STATE_DETECTED_FALSE;
+                             return;
+                         }
+-                        if (!(dx <= -mThreeGestureThreshold && absDx > absDy)) {
+-                            allLeft = false;
+-                        }
+-                        if (!(dx >= mThreeGestureThreshold && absDx > absDy)) {
+-                            allRight = false;
++                        if (!(dy >= mThreeGestureThreshold && absDy > absDx)) {
++                            allDown = false;
+                         }
+                     }
+-                    if (allLeft || allRight) {
++                    if (allDown) {
+                         mThreeGestureState = THREE_GESTURE_STATE_DETECTED_TRUE;
+                         mCallbacks.onSwipeThreeFinger();
+                     }
+@@ -124,8 +124,15 @@ public class SwipeToScreenshotListener implements PointerEventListener {
+ 
+     private void startDetecting(MotionEvent event) {
+         final DisplayMetrics dm = mContext.getResources().getDisplayMetrics();
++        final float topZoneLimit = dm.heightPixels / 3f;
++        for (int i = 0; i < 3; i++) {
++            if (event.getY(i) < topZoneLimit) {
++                mThreeGestureState = THREE_GESTURE_STATE_DETECTED_FALSE;
++                return;
++            }
++        }
+         final int dpThreshold = (int) (150f * dm.density);
+-        final int screenThreshold = dm.widthPixels / 4;
++        final int screenThreshold = dm.heightPixels / 6;
+         mThreeGestureThreshold = Math.max(100, Math.min(dpThreshold, screenThreshold));
+         mDownTime = event.getEventTime();
+         for (int i = 0; i < 3; i++) {
+@@ -134,9 +141,11 @@ public class SwipeToScreenshotListener implements PointerEventListener {
+             mInitMotionY[i] = event.getY(i);
+         }
+         mThreeGestureState = THREE_GESTURE_STATE_DETECTING;
++        mCallbacks.onThreeFingerDetectStart(event.getDownTime());
+     }
+ 
+     public interface Callbacks {
++        void onThreeFingerDetectStart(long downTimeMs);
+         void onSwipeThreeFinger();
+     }
+ }
+diff --git a/services/core/jni/com_android_server_input_InputManagerService.cpp b/services/core/jni/com_android_server_input_InputManagerService.cpp
+index f4877740ce6..9836ea4c0b6 100644
+--- a/services/core/jni/com_android_server_input_InputManagerService.cpp
++++ b/services/core/jni/com_android_server_input_InputManagerService.cpp
+@@ -1425,6 +1425,14 @@ static void nativeSetInputFilterEnabled(JNIEnv* /* env */, jclass /* clazz */,
+     im->getInputManager()->getDispatcher()->setInputFilterEnabled(enabled);
+ }
+ 
++static void nativePilferMonitorPointers(JNIEnv* /* env */, jclass /* clazz */,
++        jlong ptr, jlong downTimeMs) {
++    NativeInputManager* im = reinterpret_cast<NativeInputManager*>(ptr);
++
++    im->getInputManager()->getDispatcher()->pilferMonitorPointers(
++            static_cast<int64_t>(downTimeMs));
++}
++
+ static jint nativeInjectInputEvent(JNIEnv* env, jclass /* clazz */,
+         jlong ptr, jobject inputEventObj, jint displayId, jint injectorPid, jint injectorUid,
+         jint syncMode, jint timeoutMillis, jint policyFlags) {
+@@ -1700,6 +1708,8 @@ static const JNINativeMethod gInputManagerMethods[] = {
+             (void*) nativeUnregisterInputChannel },
+     { "nativeSetInputFilterEnabled", "(JZ)V",
+             (void*) nativeSetInputFilterEnabled },
++    { "nativePilferMonitorPointers", "(JJ)V",
++            (void*) nativePilferMonitorPointers },
+     { "nativeInjectInputEvent", "(JLandroid/view/InputEvent;IIIIII)I",
+             (void*) nativeInjectInputEvent },
+     { "nativeToggleCapsLock", "(JI)V",

@@ -1,0 +1,27 @@
+From f8085bddc9efbbebe4ffd8758e445ba987cdab96 Mon Sep 17 00:00:00 2001
+From: karyl <karyl@localhost>
+Date: Fri, 25 Dec 2026 11:23:55 +0700
+Subject: [PATCH] netd: Disable FRA_UID_RANGE ip rule attribute for Linux 3.4
+ kernel
+
+Change-Id: I584c64c55d8cf67550a2be40fa347ab1c1224807
+---
+ server/RouteController.cpp | 5 ++++-
+ 1 file changed, 4 insertions(+), 1 deletion(-)
+
+diff --git a/server/RouteController.cpp b/server/RouteController.cpp
+index 26e8407..fcd69eb 100644
+--- a/server/RouteController.cpp
++++ b/server/RouteController.cpp
+@@ -252,7 +252,10 @@ WARN_UNUSED_RESULT int modifyIpRule(uint16_t action, uint32_t priority, uint8_t
+         return -EUSERS;
+     }
+ 
+-    bool isUidRule = (uidStart != INVALID_UID);
++    // Linux 3.4 kernel lacks FRA_UID_RANGE (and legacy FRA_UID_START/END)
++    bool isUidRule = false;
++    (void)uidStart;
++    (void)uidEnd;
+ 
+     // Assemble a rule request and put it in an array of iovec structures.
+     fib_rule_hdr rule = {

@@ -1,0 +1,37 @@
+From 40207d1e3972eebacfda70cfd55ef5153bae483a Mon Sep 17 00:00:00 2001
+From: karyl <karyl@localhost>
+Date: Mon, 28 Dec 2026 14:35:40 +0700
+Subject: [PATCH] s9321: grant media group to omx@1.0-service and allow HAL1
+ non-metadata video mode
+
+Change-Id: Ib0e3f0356af386ef330cbebf4cde5e8e9132294b
+---
+ media/libstagefright/CameraSource.cpp                         | 2 +-
+ services/mediacodec/android.hardware.media.omx@1.0-service.rc | 2 +-
+ 2 files changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/media/libstagefright/CameraSource.cpp b/media/libstagefright/CameraSource.cpp
+index 399199e38..aedb88b80 100644
+--- a/media/libstagefright/CameraSource.cpp
++++ b/media/libstagefright/CameraSource.cpp
+@@ -684,7 +684,7 @@ status_t CameraSource::initWithCameraAccess(
+ 
+     // By default, store real data in video buffers.
+     mVideoBufferMode = hardware::ICamera::VIDEO_BUFFER_MODE_DATA_CALLBACK_YUV;
+-    if (storeMetaDataInVideoBuffers) {
++    if (storeMetaDataInVideoBuffers && !property_get_bool("persist.camera.hal1.no_metadata", false)) {
+         if (OK == mCamera->setVideoBufferMode(hardware::ICamera::VIDEO_BUFFER_MODE_BUFFER_QUEUE)) {
+             mVideoBufferMode = hardware::ICamera::VIDEO_BUFFER_MODE_BUFFER_QUEUE;
+         } else if (OK == mCamera->setVideoBufferMode(
+diff --git a/services/mediacodec/android.hardware.media.omx@1.0-service.rc b/services/mediacodec/android.hardware.media.omx@1.0-service.rc
+index ec51d650f..d4c68d282 100644
+--- a/services/mediacodec/android.hardware.media.omx@1.0-service.rc
++++ b/services/mediacodec/android.hardware.media.omx@1.0-service.rc
+@@ -1,6 +1,6 @@
+ service mediacodec /vendor/bin/hw/android.hardware.media.omx@1.0-service
+     class main
+     user mediacodec
+-    group camera drmrpc mediadrm
++    group camera drmrpc mediadrm media
+     ioprio rt 4
+     writepid /dev/cpuset/foreground/tasks

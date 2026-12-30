@@ -1,0 +1,28 @@
+From 8b3cc035031abbfaabb11076c219cef506d28bb3 Mon Sep 17 00:00:00 2001
+From: karyl <karyl@localhost>
+Date: Wed, 30 Dec 2026 11:17:44 +0700
+Subject: [PATCH] TrustInterfaceService: Disable SELinux and public-key
+ warnings by default
+
+Default TRUST_WARNINGS mask to TRUST_WARN_ROOT instead of TRUST_WARN_MAX_VALUE
+so automatic boot-time SELinux permissive and test-keys/public-key warning
+notifications are not posted unless explicitly enabled in Trust settings.
+
+Change-Id: Id0fea9cb7717d9bba2b95e4af464e01bf7cb58b4
+---
+ .../org/lineageos/platform/internal/TrustInterfaceService.java  | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/lineage/lib/main/java/org/lineageos/platform/internal/TrustInterfaceService.java b/lineage/lib/main/java/org/lineageos/platform/internal/TrustInterfaceService.java
+index bcd1d28..657edd9 100644
+--- a/lineage/lib/main/java/org/lineageos/platform/internal/TrustInterfaceService.java
++++ b/lineage/lib/main/java/org/lineageos/platform/internal/TrustInterfaceService.java
+@@ -206,7 +206,7 @@ public class TrustInterfaceService extends LineageSystemService {
+     private boolean isWarningAllowed(int warning) {
+         return (LineageSettings.Secure.getInt(mContext.getContentResolver(),
+                 LineageSettings.Secure.TRUST_WARNINGS,
+-                TrustInterface.TRUST_WARN_MAX_VALUE) & warning) != 0;
++                TrustInterface.TRUST_WARN_ROOT) & warning) != 0;
+     }
+ 
+     private Pair<Integer, Integer> getNotificationStringsForFeature(int feature) {

@@ -1,0 +1,41 @@
+From 920a1e2d4ed14957047f87145b88d79955b116e6 Mon Sep 17 00:00:00 2001
+From: karyl <karyl@localhost>
+Date: Tue, 29 Dec 2026 23:07:11 +0700
+Subject: [PATCH] LineageParts: Add three-finger swipe-down screenshot toggle
+
+Change-Id: I40ac7cdf51fa2486cff45a5d4fe0a835aa4755e9
+---
+ res/values/strings.xml      | 2 ++
+ res/xml/button_settings.xml | 6 ++++++
+ 2 files changed, 8 insertions(+)
+
+diff --git a/res/values/strings.xml b/res/values/strings.xml
+index 42793e8..9ea623a 100644
+--- a/res/values/strings.xml
++++ b/res/values/strings.xml
+@@ -228,6 +228,8 @@
+     <string name="home_answer_call_summary">Answer incoming calls by pressing the home button</string>
+     <string name="extras_title">Extras</string>
+     <string name="additional_buttons_title">Additional buttons</string>
++    <string name="three_finger_gesture_title">Swipe to screenshot (Three fingers)</string>
++    <string name="three_finger_gesture_summary">Swipe down with three fingers to take a screenshot</string>
+ 
+     <!-- Key backlight -->
+     <string name="button_backlight_title">Backlight</string>
+diff --git a/res/xml/button_settings.xml b/res/xml/button_settings.xml
+index bf15b56..fae51eb 100644
+--- a/res/xml/button_settings.xml
++++ b/res/xml/button_settings.xml
+@@ -300,6 +300,12 @@
+         android:key="extras_category"
+         android:title="@string/extras_title" >
+ 
++        <lineageos.preference.SystemSettingSwitchPreference
++            android:key="three_finger_gesture"
++            android:title="@string/three_finger_gesture_title"
++            android:summary="@string/three_finger_gesture_summary"
++            android:defaultValue="true" />
++
+         <lineageos.preference.RemotePreference
+             android:key="additional_buttons"
+             android:title="@string/additional_buttons_title"

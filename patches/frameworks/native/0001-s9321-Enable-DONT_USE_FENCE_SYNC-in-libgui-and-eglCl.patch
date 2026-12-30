@@ -1,0 +1,47 @@
+From b7c5d16fdfd35304c3e27a79f40c40955c341600 Mon Sep 17 00:00:00 2001
+From: karyl <karyl@localhost>
+Date: Fri, 25 Dec 2026 10:55:03 +0700
+Subject: [PATCH] s9321: Enable DONT_USE_FENCE_SYNC in libgui and
+ eglClientWaitSyncKHR fallback
+
+- Add -DDONT_USE_FENCE_SYNC to libgui Android.bp for Tegra 4i EGL sync compatibility
+- Port eglWaitSyncKHR -> eglClientWaitSyncKHR fallback in eglApi.cpp for Chromium/WebView
+
+Change-Id: I5b1dd6fdaf1f4221935f51d8c26acb94bd7e9c38
+---
+ libs/gui/Android.bp        | 1 +
+ opengl/libs/EGL/eglApi.cpp | 9 +++++++++
+ 2 files changed, 10 insertions(+)
+
+diff --git a/libs/gui/Android.bp b/libs/gui/Android.bp
+index 3996305cd..73bdff530 100644
+--- a/libs/gui/Android.bp
++++ b/libs/gui/Android.bp
+@@ -60,6 +60,7 @@ cc_library_shared {
+         "-Wno-documentation",
+ 
+         "-DDEBUG_ONLY_CODE=0",
++        "-DDONT_USE_FENCE_SYNC",
+     ],
+ 
+     product_variables: {
+diff --git a/opengl/libs/EGL/eglApi.cpp b/opengl/libs/EGL/eglApi.cpp
+index 94dfe6a9d..4ed0f863a 100644
+--- a/opengl/libs/EGL/eglApi.cpp
++++ b/opengl/libs/EGL/eglApi.cpp
+@@ -2044,6 +2044,15 @@ EGLint eglWaitSyncKHR(EGLDisplay dpy, EGLSyncKHR sync, EGLint flags) {
+     egl_connection_t* const cnx = &gEGLImpl;
+     if (cnx->dso && cnx->egl.eglWaitSyncKHR) {
+         result = cnx->egl.eglWaitSyncKHR(dp->disp.dpy, sync, flags);
++        if (result == EGL_FALSE) {
++            /* Tegra 4i 2013 EGL returns EGL_BAD_MATCH for Chromium WebView EGLSync; fall back cleanly */
++            clearError();
++            if (cnx->egl.eglClientWaitSyncKHR) {
++                cnx->egl.eglClientWaitSyncKHR(dp->disp.dpy, sync, 0, EGL_FOREVER_KHR);
++                clearError();
++            }
++            return EGL_TRUE;
++        }
+     }
+     return result;
+ }

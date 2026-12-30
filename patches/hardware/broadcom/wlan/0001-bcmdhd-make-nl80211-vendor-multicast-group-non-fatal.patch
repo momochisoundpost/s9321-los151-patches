@@ -1,0 +1,35 @@
+From 5c1bc08fb6484dbdb43ebfaa385236efb58dcab4 Mon Sep 17 00:00:00 2001
+From: karyl <karyl@localhost>
+Date: Fri, 25 Dec 2026 22:16:49 +0700
+Subject: [PATCH] bcmdhd: make nl80211 vendor multicast group non-fatal for
+ Linux 3.4
+
+Change-Id: I9a15d2315e954d68efe0e33c567fed7560bf37f9
+---
+ bcmdhd/wifi_hal/wifi_hal.cpp | 6 ++++--
+ 1 file changed, 4 insertions(+), 2 deletions(-)
+
+diff --git a/bcmdhd/wifi_hal/wifi_hal.cpp b/bcmdhd/wifi_hal/wifi_hal.cpp
+index 2a4bf23..202a475 100644
+--- a/bcmdhd/wifi_hal/wifi_hal.cpp
++++ b/bcmdhd/wifi_hal/wifi_hal.cpp
+@@ -272,8 +272,7 @@ wifi_error wifi_initialize(wifi_handle *handle)
+ 
+     if ((wifi_add_membership(*handle, "scan") < 0) ||
+         (wifi_add_membership(*handle, "mlme")  < 0) ||
+-        (wifi_add_membership(*handle, "regulatory") < 0) ||
+-        (wifi_add_membership(*handle, "vendor") < 0)) {
++        (wifi_add_membership(*handle, "regulatory") < 0)) {
+         ALOGE("Add membership failed");
+         nl_socket_free(cmd_sock);
+         nl_socket_free(event_sock);
+@@ -281,6 +280,9 @@ wifi_error wifi_initialize(wifi_handle *handle)
+         free(info);
+         return WIFI_ERROR_NOT_AVAILABLE;
+     }
++    if (wifi_add_membership(*handle, "vendor") < 0) {
++        ALOGW("nl80211 vendor multicast group not available on this kernel; continuing");
++    }
+ 
+     // ALOGI("Found %d interfaces", info->num_interfaces);
+ 

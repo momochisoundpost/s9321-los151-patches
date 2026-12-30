@@ -1,0 +1,62 @@
+FROM ubuntu:18.04
+
+ENV DEBIAN_FRONTEND=noninteractive \
+    USE_CCACHE=0 \
+    LC_ALL=C \
+    JAVA_HOME=/usr/lib/jvm/java-8-openjdk-amd64
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    bc \
+    bison \
+    build-essential \
+    ca-certificates \
+    ccache \
+    curl \
+    flex \
+    fontconfig \
+    g++-multilib \
+    gcc-multilib \
+    git \
+    gnupg \
+    gperf \
+    imagemagick \
+    lib32ncurses5-dev \
+    lib32readline-dev \
+    lib32z1-dev \
+    libc6-dev-i386 \
+    libgl1-mesa-dev \
+    liblz4-tool \
+    libncurses5 \
+    libncurses5-dev \
+    libsdl1.2-dev \
+    libssl-dev \
+    libwxgtk3.0-dev \
+    libx11-dev \
+    libxml2 \
+    libxml2-utils \
+    lzop \
+    openjdk-8-jdk \
+    pngcrush \
+    python \
+    python-mako \
+    python2.7 \
+    python3 \
+    rsync \
+    schedtool \
+    squashfs-tools \
+    unzip \
+    x11proto-core-dev \
+    xsltproc \
+    zip \
+    zlib1g-dev \
+  && rm -rf /var/lib/apt/lists/*
+
+# Install Google's official repo launcher (Ubuntu 18.04 apt repo package is outdated)
+RUN curl -fsSL https://storage.googleapis.com/git-repo-downloads/repo -o /usr/local/bin/repo \
+  && chmod 0755 /usr/local/bin/repo
+
+# Match WSL user UID/GID 1000 so build outputs in /src have clean ownership
+RUN groupadd -g 1000 builder && useradd -m -u 1000 -g 1000 -s /bin/bash builder
+
+USER builder
+WORKDIR /src

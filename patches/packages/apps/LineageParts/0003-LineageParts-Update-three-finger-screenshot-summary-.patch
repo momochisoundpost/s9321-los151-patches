@@ -1,0 +1,24 @@
+From 90b85b6fa49913256a482974ea7e0f6d66aae5da Mon Sep 17 00:00:00 2001
+From: karyl <karyl@localhost>
+Date: Wed, 30 Dec 2026 09:25:05 +0700
+Subject: [PATCH] LineageParts: Update three-finger screenshot summary to
+ sideways swipe
+
+Change-Id: I82b9dd9bd7c0bf063640ba46f8c31da3afb504e4
+---
+ res/values/strings.xml | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/res/values/strings.xml b/res/values/strings.xml
+index 9ea623a..226594c 100644
+--- a/res/values/strings.xml
++++ b/res/values/strings.xml
+@@ -229,7 +229,7 @@
+     <string name="extras_title">Extras</string>
+     <string name="additional_buttons_title">Additional buttons</string>
+     <string name="three_finger_gesture_title">Swipe to screenshot (Three fingers)</string>
+-    <string name="three_finger_gesture_summary">Swipe down with three fingers to take a screenshot</string>
++    <string name="three_finger_gesture_summary">Swipe sideways with three fingers to take a screenshot</string>
+ 
+     <!-- Key backlight -->
+     <string name="button_backlight_title">Backlight</string>
