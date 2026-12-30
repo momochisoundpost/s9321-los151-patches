@@ -1,0 +1,103 @@
+From 6841af57848907de7fd122320e8174e8ab8f542b Mon Sep 17 00:00:00 2001
+From: karyl <karyl@localhost>
+Date: Wed, 30 Dec 2026 12:18:54 +0700
+Subject: [PATCH] CameraHardwareInterface: guard null callbacks and preview
+ window
+
+CameraHardwareInterfaceFlashControl opens HAL1 cameras for torch mode
+and calls setCallbacks(NULL, NULL, NULL, NULL, NULL). Under HIDL
+camera.device@1.0, legacy HALs such as Tegra NvCameraHal still forward
+notify/data callbacks during startPreview(), causing cameraserver to
+SIGSEGV (fault addr 0x0) on the HwBinder thread when invoking null
+mNotifyCb/mDataCb/mDataCbTimestamp/mDataCbTimestampBatch pointers.
+
+Initialize callback pointers to nullptr in the constructor, guard all
+callback invocations against nullptr, and guard null mPreviewWindow in
+setBufferCount() before calling native_window_set_buffer_count().
+
+Change-Id: Ied1b7b27ee11c824f672fc5b5d77eefb2290126d
+---
+ .../device1/CameraHardwareInterface.cpp       | 22 ++++++++++++++-----
+ .../device1/CameraHardwareInterface.h         |  5 +++++
+ 2 files changed, 22 insertions(+), 5 deletions(-)
+
+diff --git a/services/camera/libcameraservice/device1/CameraHardwareInterface.cpp b/services/camera/libcameraservice/device1/CameraHardwareInterface.cpp
+index 498485430..0f86cb474 100644
+--- a/services/camera/libcameraservice/device1/CameraHardwareInterface.cpp
++++ b/services/camera/libcameraservice/device1/CameraHardwareInterface.cpp
+@@ -220,7 +220,9 @@ hardware::Return<void> CameraHardwareInterface::handleCallbackTimestampBatch(
+             msgs.push_back({hidl_msg.timestamp, mem->mBuffers[hidl_msg.bufferIndex]});
+         }
+     }
+-    mDataCbTimestampBatch((int32_t) msgType, msgs, mCbUser);
++    if (mDataCbTimestampBatch != nullptr) {
++        mDataCbTimestampBatch((int32_t) msgType, msgs, mCbUser);
++    }
+     return hardware::Void();
+ }
+ 
+@@ -310,7 +312,11 @@ CameraHardwareInterface::cancelBuffer(uint64_t bufferId) {
+ hardware::Return<Status>
+ CameraHardwareInterface::setBufferCount(uint32_t count) {
+     ANativeWindow *a = mPreviewWindow.get();
+-    if (a != nullptr) {
++    if (a == nullptr) {
++        ALOGE("%s: preview window is null", __FUNCTION__);
++        return Status::INTERNAL_ERROR;
++    }
++    {
+         // Workaround for b/27039775
+         // Previously, setting the buffer count would reset the buffer
+         // queue's flag that allows for all buffers to be dequeued on the
+@@ -761,7 +767,9 @@ void CameraHardwareInterface::sNotifyCb(int32_t msg_type, int32_t ext1,
+     ALOGV("%s", __FUNCTION__);
+     CameraHardwareInterface *object =
+             static_cast<CameraHardwareInterface *>(user);
+-    object->mNotifyCb(msg_type, ext1, ext2, object->mCbUser);
++    if (object->mNotifyCb != nullptr) {
++        object->mNotifyCb(msg_type, ext1, ext2, object->mCbUser);
++    }
+ }
+ 
+ void CameraHardwareInterface::sDataCb(int32_t msg_type,
+@@ -778,7 +786,9 @@ void CameraHardwareInterface::sDataCb(int32_t msg_type,
+              index, mem->mNumBufs);
+         return;
+     }
+-    object->mDataCb(msg_type, mem->mBuffers[index], metadata, object->mCbUser);
++    if (object->mDataCb != nullptr) {
++        object->mDataCb(msg_type, mem->mBuffers[index], metadata, object->mCbUser);
++    }
+ }
+ 
+ void CameraHardwareInterface::sDataCbTimestamp(nsecs_t timestamp, int32_t msg_type,
+@@ -797,7 +807,9 @@ void CameraHardwareInterface::sDataCbTimestamp(nsecs_t timestamp, int32_t msg_ty
+              index, mem->mNumBufs);
+         return;
+     }
+-    object->mDataCbTimestamp(timestamp, msg_type, mem->mBuffers[index], object->mCbUser);
++    if (object->mDataCbTimestamp != nullptr) {
++        object->mDataCbTimestamp(timestamp, msg_type, mem->mBuffers[index], object->mCbUser);
++    }
+ }
+ 
+ camera_memory_t* CameraHardwareInterface::sGetMemory(
+diff --git a/services/camera/libcameraservice/device1/CameraHardwareInterface.h b/services/camera/libcameraservice/device1/CameraHardwareInterface.h
+index 4a20b6a59..4c371f882 100644
+--- a/services/camera/libcameraservice/device1/CameraHardwareInterface.h
++++ b/services/camera/libcameraservice/device1/CameraHardwareInterface.h
+@@ -99,6 +99,11 @@ public:
+     explicit CameraHardwareInterface(const char *name):
+             mHidlDevice(nullptr),
+             mName(name),
++            mNotifyCb(nullptr),
++            mDataCb(nullptr),
++            mDataCbTimestamp(nullptr),
++            mDataCbTimestampBatch(nullptr),
++            mCbUser(nullptr),
+             mPreviewScalingMode(NOT_SET),
+             mPreviewTransform(NOT_SET),
+             mPreviewWidth(NOT_SET),
+-- 
+2.34.1
+

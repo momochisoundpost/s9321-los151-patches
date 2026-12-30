@@ -41,11 +41,11 @@ All 4 device-specific repositories live under `momochisoundpost` on the **`linea
 
 ---
 
-## Included Patches (`34` commits across `15` repositories)
+## Included Patches (`35` commits across `15` repositories)
 
 | Repository | Patches | Summary |
 | --- | :---: | --- |
-| `frameworks/av` | 1 | `omx@1.0-service` `media` group & HAL1 non-metadata camera video mode |
+| `frameworks/av` | 2 | `omx@1.0-service` `media` group, HAL1 non-metadata video mode, & `CameraHardwareInterface` null callback/window guards (fixes HAL1 Flashlight/Torch crash) |
 | `frameworks/base` | 8 | microG sig-spoof, Menu->Recents default, `/dev/alarm` fallback, `NetworkPolicyManagerService` `finally`, low-RAM flat scrim, 4-icon status bar cap, 3-finger bottom-2/3 screenshot |
 | `frameworks/native` | 2 | `DONT_USE_FENCE_SYNC` + `eglClientWaitSyncKHR` fallback, `InputDispatcher::pilferMonitorPointers` |
 | `hardware/broadcom/wlan` | 1 | Non-fatal nl80211 vendor multicast group for Linux 3.4 |
