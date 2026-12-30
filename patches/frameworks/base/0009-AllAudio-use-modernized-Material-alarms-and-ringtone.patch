@@ -1,0 +1,69 @@
+From 87fd2a61d3f43afcaaf58b471c6bc367ba970ead Mon Sep 17 00:00:00 2001
+From: karyl <karyl@localhost>
+Date: Wed, 30 Dec 2026 13:32:18 +0700
+Subject: [PATCH] AllAudio: use modernized Material alarms and ringtones
+ matching LineageOS 22.2
+
+Switch the 10 remaining legacy ogg/ tones in AllAudio.mk to their
+modernized material/ogg/ counterparts matching LineageOS 22.2
+(AudioPackage14.mk):
+- alarms: Argon, Carbon, Helium, Krypton, Neon, Osmium, Oxygen, Platinum
+- ringtones: Atria, Pyxis
+
+Net /system delta: +2.60 MiB (+2,724,494 B), zero PRODUCT_COPY_FILES duplicates.
+
+Change-Id: I8e73eda9b8ac70e0599d01b97659f5931a519672
+---
+ data/sounds/AllAudio.mk | 20 ++++++++++----------
+ 1 file changed, 10 insertions(+), 10 deletions(-)
+
+diff --git a/data/sounds/AllAudio.mk b/data/sounds/AllAudio.mk
+index 2bead2abe66..62e2e300e8d 100644
+--- a/data/sounds/AllAudio.mk
++++ b/data/sounds/AllAudio.mk
+@@ -21,16 +21,16 @@ PRODUCT_COPY_FILES += \
+     $(LOCAL_PATH)/Alarm_Buzzer.ogg:system/media/audio/alarms/Alarm_Buzzer.ogg \
+     $(LOCAL_PATH)/Alarm_Rooster_02.ogg:system/media/audio/alarms/Alarm_Rooster_02.ogg \
+     $(LOCAL_PATH)/alarms/material/ogg/Timer.ogg:system/media/audio/alarms/Timer.ogg \
+-    $(LOCAL_PATH)/alarms/ogg/Argon.ogg:system/media/audio/alarms/Argon.ogg \
++    $(LOCAL_PATH)/alarms/material/ogg/Argon.ogg:system/media/audio/alarms/Argon.ogg \
+     $(LOCAL_PATH)/alarms/ogg/Barium.ogg:system/media/audio/alarms/Barium.ogg \
+-    $(LOCAL_PATH)/alarms/ogg/Carbon.ogg:system/media/audio/alarms/Carbon.ogg \
++    $(LOCAL_PATH)/alarms/material/ogg/Carbon.ogg:system/media/audio/alarms/Carbon.ogg \
+     $(LOCAL_PATH)/alarms/ogg/Hassium.ogg:system/media/audio/alarms/Hassium.ogg \
+-    $(LOCAL_PATH)/alarms/ogg/Helium.ogg:system/media/audio/alarms/Helium.ogg \
+-    $(LOCAL_PATH)/alarms/ogg/Krypton.ogg:system/media/audio/alarms/Krypton.ogg \
+-    $(LOCAL_PATH)/alarms/ogg/Neon.ogg:system/media/audio/alarms/Neon.ogg \
+-    $(LOCAL_PATH)/alarms/ogg/Osmium.ogg:system/media/audio/alarms/Osmium.ogg \
+-    $(LOCAL_PATH)/alarms/ogg/Platinum.ogg:system/media/audio/alarms/Platinum.ogg \
+-    $(LOCAL_PATH)/alarms/ogg/Oxygen.ogg:system/media/audio/alarms/Oxygen.ogg \
++    $(LOCAL_PATH)/alarms/material/ogg/Helium.ogg:system/media/audio/alarms/Helium.ogg \
++    $(LOCAL_PATH)/alarms/material/ogg/Krypton.ogg:system/media/audio/alarms/Krypton.ogg \
++    $(LOCAL_PATH)/alarms/material/ogg/Neon.ogg:system/media/audio/alarms/Neon.ogg \
++    $(LOCAL_PATH)/alarms/material/ogg/Osmium.ogg:system/media/audio/alarms/Osmium.ogg \
++    $(LOCAL_PATH)/alarms/material/ogg/Platinum.ogg:system/media/audio/alarms/Platinum.ogg \
++    $(LOCAL_PATH)/alarms/material/ogg/Oxygen.ogg:system/media/audio/alarms/Oxygen.ogg \
+     $(LOCAL_PATH)/alarms/ogg/Promethium.ogg:system/media/audio/alarms/Promethium.ogg \
+     $(LOCAL_PATH)/alarms/ogg/Scandium.ogg:system/media/audio/alarms/Scandium.ogg \
+     $(LOCAL_PATH)/notifications/ogg/Adara.ogg:system/media/audio/notifications/Adara.ogg \
+@@ -105,7 +105,7 @@ PRODUCT_COPY_FILES += \
+     $(LOCAL_PATH)/ringtones/ogg/Andromeda.ogg:system/media/audio/ringtones/Andromeda.ogg \
+     $(LOCAL_PATH)/ringtones/ogg/Aquila.ogg:system/media/audio/ringtones/Aquila.ogg \
+     $(LOCAL_PATH)/ringtones/ogg/ArgoNavis.ogg:system/media/audio/ringtones/ArgoNavis.ogg \
+-    $(LOCAL_PATH)/ringtones/ogg/Atria.ogg:system/media/audio/ringtones/Atria.ogg \
++    $(LOCAL_PATH)/ringtones/material/ogg/Atria.ogg:system/media/audio/ringtones/Atria.ogg \
+     $(LOCAL_PATH)/ringtones/BOOTES.ogg:system/media/audio/ringtones/BOOTES.ogg \
+     $(LOCAL_PATH)/newwavelabs/Backroad.ogg:system/media/audio/ringtones/Backroad.ogg \
+     $(LOCAL_PATH)/newwavelabs/BeatPlucker.ogg:system/media/audio/ringtones/BeatPlucker.ogg \
+@@ -164,7 +164,7 @@ PRODUCT_COPY_FILES += \
+     $(LOCAL_PATH)/ringtones/ogg/Pegasus.ogg:system/media/audio/ringtones/Pegasus.ogg \
+     $(LOCAL_PATH)/ringtones/ogg/Perseus.ogg:system/media/audio/ringtones/Perseus.ogg \
+     $(LOCAL_PATH)/newwavelabs/Playa.ogg:system/media/audio/ringtones/Playa.ogg \
+-    $(LOCAL_PATH)/ringtones/ogg/Pyxis.ogg:system/media/audio/ringtones/Pyxis.ogg \
++    $(LOCAL_PATH)/ringtones/material/ogg/Pyxis.ogg:system/media/audio/ringtones/Pyxis.ogg \
+     $(LOCAL_PATH)/ringtones/ogg/Rasalas.ogg:system/media/audio/ringtones/Rasalas.ogg \
+     $(LOCAL_PATH)/newwavelabs/Revelation.ogg:system/media/audio/ringtones/Revelation.ogg \
+     $(LOCAL_PATH)/ringtones/ogg/Rigel.ogg:system/media/audio/ringtones/Rigel.ogg \
+-- 
+2.34.1
+
